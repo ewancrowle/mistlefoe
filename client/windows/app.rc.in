@@ -1,0 +1,50 @@
+#include <windows.h>
+#include "resource.h"
+#pragma code_page(65001)
+
+IDI_APP ICON "app.ico"
+
+IDR_MENU MENU
+BEGIN
+  POPUP "&Game"
+  BEGIN
+    MENUITEM "&Connect to Server...", ID_SERVER
+    MENUITEM "&Let Others on My Network Join", ID_NETWORK
+    MENUITEM SEPARATOR
+    MENUITEM "&Full Screen\tF11", ID_FULLSCREEN
+    MENUITEM "&Quit", ID_QUIT
+  END
+END
+
+IDD_SERVER DIALOGEX 0, 0, 240, 82
+STYLE DS_MODALFRAME | DS_CENTER | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Connect to a server"
+FONT 9, "Segoe UI"
+BEGIN
+  LTEXT "Enter an address such as ws://192.168.1.20:4000/ws, or leave it empty to use the server built into this app.", -1, 8, 8, 224, 20
+  EDITTEXT IDC_ADDRESS, 8, 34, 224, 14, ES_AUTOHSCROLL
+  DEFPUSHBUTTON "Connect", IDOK, 128, 60, 50, 14
+  PUSHBUTTON "Cancel", IDCANCEL, 182, 60, 50, 14
+END
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "Mistlefoe"
+      VALUE "FileVersion", "@PROJECT_VERSION@"
+      VALUE "ProductName", "Mistlefoe"
+      VALUE "ProductVersion", "@PROJECT_VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

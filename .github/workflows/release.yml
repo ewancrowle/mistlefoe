@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag such as v0.2.0, matching the VERSION file.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: '[ "v$(cat VERSION)" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match VERSION $(cat VERSION)"; exit 1; }'
+
+  build:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: out
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: web
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd web && zip -qr ../out/Mistlefoe-Web.zip .)
+          (cd out && sha256sum * | tee ../SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" out/* SHA256SUMS.txt --verify-tag \
+            --title "Mistlefoe $(cat VERSION)" --notes-file .github/release-notes.md

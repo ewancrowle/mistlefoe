@@ -45,10 +45,15 @@ static constexpr uint32_t kReset = BGFX_RESET_NONE;
 static constexpr uint32_t kReset = BGFX_RESET_VSYNC;
 #endif
 
-bool Renderer::init(void* window, int w, int h) {
+bool Renderer::init(void* window, void* display, int w, int h) {
   bgfx::Init init;
+#ifdef _WIN32
+  init.type = bgfx::RendererType::Direct3D11;  // the only one its shaders are built for
+#else
   init.type = bgfx::RendererType::Count;
+#endif
   init.swapChain.nwh = window;
+  init.swapChain.ndt = display;
   init.swapChain.width = w;
   init.swapChain.height = h;
   init.reset = kReset;

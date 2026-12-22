@@ -2,15 +2,17 @@
 # Builds dist/Mistlefoe.app (native client plus its own server) and a zip of it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ -d third_party/bgfx.cmake ] && [ -d third_party/tools ] || ./scripts/setup.sh
 
+./scripts/setup.sh
 # The server also serves the browser version, so friends can join without the app.
-./scripts/build_web.sh
+# CI builds that once and sets SKIP_WEB.
+[ -n "${SKIP_WEB:-}" ] || ./scripts/build_web.sh
 rm -rf server/_build/prod/rel
 (cd server && mix deps.get >/dev/null && MIX_ENV=prod mix release --overwrite >/dev/null)
 
 app=dist/Mistlefoe.app
-rm -rf "$app" dist/Mistlefoe-macOS.zip build/macos/Mistlefoe.app
+zip=dist/Mistlefoe-macOS-$(uname -m).zip
+rm -rf "$app" "$zip" build/macos/Mistlefoe.app
 cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release > /dev/null
 cmake --build build/macos --target mistlefoe
 mkdir -p dist
@@ -19,6 +21,8 @@ res="$app/Contents/Resources"
 mkdir -p "$res"
 cp -R server/_build/prod/rel/mistlefoe "$res/server"
 rm -f "$res"/server/erts-*/bin/start  # unused by releases, and names the build machine's Erlang
+
+./scripts/notices.sh > "$res/THIRD_PARTY_NOTICES.txt"
 
 iconset=build/macos/AppIcon.iconset
 mkdir -p "$iconset"
@@ -52,6 +56,6 @@ min=$(for bin in $(machos | tr ' ' '?'); do otool -l "$bin" | awk '/minos/ {prin
 for bin in $(machos | tr ' ' '?'); do codesign --force --sign "${SIGN_ID:--}" $bin 2>/dev/null; done
 codesign --force --sign "${SIGN_ID:--}" "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" dist/Mistlefoe-macOS.zip
+ditto -c -k --keepParent "$app" "$zip"
 echo "Built $app (macOS $min or later, $(uname -m))"
-du -sh "$app" dist/Mistlefoe-macOS.zip
+du -sh "$app" "$zip"

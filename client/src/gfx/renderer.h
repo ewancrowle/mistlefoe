@@ -57,7 +57,7 @@ struct UiVertex {
 
 class Renderer {
  public:
-  bool init(void* window, int w, int h);
+  bool init(void* window, void* display, int w, int h);
   void resize(int w, int h);
   void setPixelSize(int px);  // 0 picks one from the window height
   int width() const { return w_; }

@@ -13,6 +13,10 @@ Become a barrel. Honk at the seekers. Try not to get snowballed.
 ![Elixir](https://img.shields.io/badge/server-Elixir-4B275F?logo=elixir&logoColor=white)
 ![Web](https://img.shields.io/badge/web-WebGL2-C47F1C?logo=webassembly&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Metal-333333?logo=apple&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-Direct3D%2011-0078D4)
+![Linux](https://img.shields.io/badge/Linux-OpenGL%20ES%203-E0A020?logo=linux&logoColor=white)<br>
+[![CI](https://github.com/ewancrowle/mistlefoe/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ewancrowle/mistlefoe/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ewancrowle/mistlefoe?color=2F6B4F)](https://github.com/ewancrowle/mistlefoe/releases/latest)
 
 ✨ **The game was one-shot by Claude Opus 5.6** ✨<br>
 <sub>One prompt and three reference images.<br>
@@ -20,7 +24,7 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
 
 <img src="docs/title.jpg" width="100%" alt="Title screen over the village square, with a decorated tree and market stalls">
 
-[Features](#features) · [Run it](#run-it) · [macOS app](#macos-app) · [How to play](#how-to-play) · [Under the hood](#under-the-hood)
+[Features](#features) · [Download](#download) · [Build it](#build-it) · [How to play](#how-to-play) · [Under the hood](#under-the-hood)
 
 </div>
 
@@ -50,9 +54,35 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
   </tr>
 </table>
 
-## Run it
+## Download
 
-Needs CMake, Ninja, Emscripten, Python 3.10+ and Elixir (`brew install cmake ninja emscripten elixir`).
+Get the [latest release](https://github.com/ewancrowle/mistlefoe/releases/latest). Each app has its own
+copy of the server, so there is nothing else to install: start it and choose **Quick play**.
+
+| System | File | First start |
+| --- | --- | --- |
+| Windows 10 and 11 | `Mistlefoe-Windows-x86_64.zip` | Extract it all, run `Mistlefoe.exe`. If SmartScreen stops it: **More info**, **Run anyway** |
+| macOS 15+, Apple silicon | `Mistlefoe-macOS-arm64.zip` | Open it once, then allow it in **System Settings**, **Privacy & Security** |
+| macOS 15+, Intel | `Mistlefoe-macOS-x86_64.zip` | The same |
+| Linux | `Mistlefoe-Linux-x86_64.tar.gz` | Extract it, run `./mistlefoe`. Needs glibc 2.35, OpenSSL 3, and X11 or XWayland |
+| Browser | `Mistlefoe-Web.zip` | Static files, for hosting next to a server |
+
+The warnings appear because the apps are not signed with a paid developer certificate.
+
+### Playing together
+
+| What | Windows and macOS | Linux |
+| --- | --- | --- |
+| Host for people on your network | **Let Others on My Network Join** in the menu | `./mistlefoe --lan` |
+| Use another server | **Connect to Server…** in the menu | `./mistlefoe --server ADDRESS` |
+
+When hosting, the Invite button copies a link that works in a browser, so friends don't need the app.
+To host for the internet, run `server/bin/mistlefoe start` from the Linux download, or build the server.
+
+## Build it
+
+The browser version and its server need CMake, Ninja, Emscripten, Python 3.10+ and Elixir
+(`brew install cmake ninja emscripten elixir`).
 
 ```sh
 ./scripts/setup.sh        # fetch pinned dependencies into third_party/
@@ -62,27 +92,31 @@ mix deps.get
 mix run --no-halt         # http://localhost:4000
 ```
 
-`PORT` sets the port and `DATA_DIR` where player profiles are kept. Add `?room=CODE` to the URL to
-join a room directly, or `?server=wss://...` to use a different server.
+`PORT` sets the port, `BIND` the address to listen on, and `DATA_DIR` where player profiles are kept.
+Add `?room=CODE` to the URL to join a room directly, or `?server=wss://...` to use a different server.
 
-## macOS app
+### Desktop apps
+
+| System | Command | Player data |
+| --- | --- | --- |
+| macOS | `./scripts/package_macos.sh` | `~/Library/Application Support/Mistlefoe` |
+| Windows | `scripts\package_windows.ps1` | `%LOCALAPPDATA%\Mistlefoe` |
+| Linux | `./scripts/package_linux.sh` | `~/.local/share/mistlefoe` |
+
+Each builds for the machine it runs on and leaves the result in `dist/`. Windows needs Visual Studio with
+C++, and the browser version already built in `server/priv/static`. Linux needs the packages listed in
+[ci.yml](.github/workflows/ci.yml).
+
+On macOS, `SIGN_ID="Developer ID Application: ..."` signs the app for other Macs. Notarizing it is up to you.
+
+### Releases
+
+CI builds every target, then starts each app on a clean machine and checks that it connects to its server.
+To release, change `VERSION`, commit, and push a matching tag:
 
 ```sh
-./scripts/package_macos.sh   # dist/Mistlefoe.app and dist/Mistlefoe-macOS.zip
+git tag v0.2.0 && git push origin v0.2.0
 ```
-
-The app has its own copy of the server, so it runs without Elixir installed. It builds for the
-processor of the machine you run the script on, and needs the macOS version the script prints (set by
-the Erlang and OpenSSL it copies in). In the app's menu:
-
-- **Let Others on My Network Join** opens the built-in server to your network. The Invite button then
-  copies a link that works in a browser.
-- **Connect to Server…** uses a server somewhere else instead.
-
-Its profiles and server log are in `~/Library/Application Support/Mistlefoe`.
-
-The signature is ad hoc. To give the app to other people without Gatekeeper blocking it, sign with a
-Developer ID (`SIGN_ID="Developer ID Application: ..."`) and notarize it, which the script does not do.
 
 ## How to play
 
@@ -112,6 +146,8 @@ flowchart LR
     subgraph Client["C++ client · bgfx + EnTT"]
         W[Web<br>WebGL2]
         M[macOS<br>Metal]
+        D[Windows<br>Direct3D 11]
+        L[Linux<br>OpenGL ES 3]
     end
     S["Elixir server<br>one process per room"]
     J[("shared/*.json<br>rules and map")]
@@ -141,7 +177,3 @@ After changing anything in `shared/`, rebuild the client and restart the server.
 (cd server && mix test)
 cmake -S . -B build/native -G Ninja -DMF_BUILD_TESTS=ON && cmake --build build/native && build/native/mistlefoe_tests
 ```
-
-## Windows
-
-Not implemented yet. `client/src/platform/desktop/README.md` lists what it needs.

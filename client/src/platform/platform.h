@@ -1,6 +1,6 @@
 #pragma once
 // The whole surface between the game and an operating system. The web target
-// implements it in platform/web; macOS and Windows get their own file each.
+// implements it in platform/web; each desktop system has a file in platform/desktop.
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -45,6 +45,7 @@ class Platform {
  public:
   virtual ~Platform() = default;
   virtual void* windowHandle() = 0;  // what bgfx expects as nwh
+  virtual void* displayHandle() { return nullptr; }  // X11 also needs its display
   virtual void framebufferSize(int& w, int& h) = 0;
   virtual double seconds() = 0;
   virtual std::string load(const std::string& key) = 0;  // small persistent strings

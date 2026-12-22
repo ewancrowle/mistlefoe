@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the app icon (a player in a Santa hat, on snow at dusk) as a PNG."""
+"""Draws the app icon (a player in a Santa hat, on snow at dusk) as a PNG or Windows .ico."""
 import struct, sys, zlib
 
 N, SCALE = 32, 32  # 32x32 pixel art, saved at 1024x1024
@@ -39,9 +39,29 @@ for x in range(11, 22):
 for x, y in [(20, 5), (21, 5), (20, 4), (21, 4)]:
     put(x, y, (250, 246, 238))
 
-rows = b"".join(b"\0" + b"".join(bytes(p) * SCALE for p in row) for row in px for _ in range(SCALE))
-def chunk(kind, data):
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-with open(sys.argv[1], "wb") as f:
-    f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", N * SCALE, N * SCALE, 8, 6, 0, 0, 0))
+def png(scale):
+    rows = b"".join(b"\0" + b"".join(bytes(p) * scale for p in row) for row in px for _ in range(scale))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", N * scale, N * scale, 8, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+def bitmap(size):
+    """The older format resource compilers expect for small icons."""
+    out = struct.pack("<IiiHHIIiiII", 40, size, size * 2, 1, 32, 0, 0, 0, 0, 0, 0)
+    for y in reversed(range(size)):
+        for x in range(size):
+            r, g, b, a = px[y * N // size][x * N // size]
+            out += bytes((b, g, r, a))
+    return out + bytes((size + 31) // 32 * 4 * size)
+
+def ico():
+    images = [(s, bitmap(s)) for s in (16, 32, 64)] + [(256, png(8))]
+    head, body, at = struct.pack("<HHH", 0, 1, len(images)), b"", 6 + 16 * len(images)
+    for size, data in images:
+        head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(data), at + len(body))
+        body += data
+    return head + body
+
+with open(sys.argv[1], "wb") as f:
+    f.write(ico() if sys.argv[1].endswith(".ico") else png(SCALE))

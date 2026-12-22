@@ -110,7 +110,8 @@ class MacSocket;
 namespace mf {
 class MacSocket : public Socket {
  public:
-  explicit MacSocket(NSURL* url) {
+  MacSocket(NSURL* url, MacSocket** current) : current_(current) {
+    *current_ = this;
     delegate_ = [MFSocketDelegate new];
     delegate_.owner = this;
     session_ = [NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration
@@ -121,6 +122,7 @@ class MacSocket : public Socket {
     receive(delegate_);
   }
   ~MacSocket() override {
+    if (*current_ == this) *current_ = nullptr;
     delegate_.owner = nullptr;
     [task_ cancel];
     [session_ invalidateAndCancel];
@@ -145,6 +147,7 @@ class MacSocket : public Socket {
   MFSocketDelegate* delegate_;
   NSURLSession* session_;
   NSURLSessionWebSocketTask* task_;
+  MacSocket** current_;
 };
 }  // namespace mf
 
@@ -227,9 +230,7 @@ class MacPlatform : public Platform {
   std::unique_ptr<Socket> connect(const std::string& url) override {
     NSURL* u = [NSURL URLWithString:ns(url)];
     if (!u || !([u.scheme isEqualToString:@"ws"] || [u.scheme isEqualToString:@"wss"])) return nullptr;
-    auto s = std::make_unique<MacSocket>(u);
-    socket = s.get();
-    return s;
+    return std::make_unique<MacSocket>(u, &socket);
   }
   bool audioAllowed() override { return true; }
 
@@ -400,6 +401,7 @@ static int keyFor(unsigned short code) {
   NSString* url = [field.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
   if (url.length && ![url containsString:@"://"]) url = [NSString stringWithFormat:@"ws://%@/ws", url];
   [defaults() setObject:url forKey:@"server"];
+  if (!url.length && !_server.port) [_server startOpenToNetwork:[defaults() boolForKey:@"openToNetwork"]];
   if (_platform.socket) _platform.socket->drop();  // the game reconnects by itself
 }
 

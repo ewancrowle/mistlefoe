@@ -18,7 +18,7 @@ Game::Game(Platform& p) : platform_(p), village_(Village::load()), net_(p) {}
 bool Game::init() {
   int w, h;
   platform_.framebufferSize(w, h);
-  if (!renderer_.init(platform_.windowHandle(), w, h)) return false;
+  if (!renderer_.init(platform_.windowHandle(), platform_.displayHandle(), w, h)) return false;
   ui_.init(renderer_);
   ui_.onClick = [this] { audio_.play(Sfx::Click); };
   buildScene();

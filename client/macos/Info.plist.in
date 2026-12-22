@@ -6,7 +6,7 @@
   <key>CFBundleIdentifier</key><string>game.mistlefoe</string>
   <key>CFBundleName</key><string>Mistlefoe</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>@PROJECT_VERSION@</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>@MF_MIN_MACOS@</string>
