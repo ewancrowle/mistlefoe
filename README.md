@@ -24,7 +24,7 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
 
 <img src="docs/title.jpg" width="100%" alt="Title screen over the village square, with a decorated tree and market stalls">
 
-**[▶ Play in your browser](https://mistlefoe.crowle.me)**
+**[▶ Play in your browser](https://mistlefoe.pages.dev)**
 
 [Features](#features) · [Download](#download) · [Build it](#build-it) · [How to play](#how-to-play) · [Under the hood](#under-the-hood)
 

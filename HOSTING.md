@@ -2,7 +2,7 @@
 
 | Part | Where | Address |
 | --- | --- | --- |
-| Website | Cloudflare Pages, project `mistlefoe` | https://mistlefoe.crowle.me |
+| Website | Cloudflare Pages, project `mistlefoe` | https://mistlefoe.pages.dev |
 | Game servers | Fly.io, app `mistlefoe`, two machines in London | `wss://mistlefoe.fly.dev/ws` |
 
 The page connects straight to Fly. Opening the server's own address sends you to the website.
@@ -46,5 +46,4 @@ npx wrangler pages project create mistlefoe --production-branch main
 
 The Fly account needs a credit card. Without one, Fly stops every machine after five minutes.
 
-Then add `mistlefoe.crowle.me` under the Pages project's custom domains. If you use another app name or
-domain, change them in `fly.toml` and `.github/workflows/ci.yml`.
+If you use another app name or web address, change them in `fly.toml` and `.github/workflows/ci.yml`.
