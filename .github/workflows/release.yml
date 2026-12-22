@@ -31,15 +31,12 @@ jobs:
           pattern: package-*
           merge-multiple: true
           path: out
-      - uses: actions/download-artifact@v8
-        with:
-          name: web
-          path: web
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd web && zip -qr ../out/Mistlefoe-Web.zip .)
+          version=$(cat VERSION)
+          for f in out/Mistlefoe-*; do mv "$f" "${f/Mistlefoe-/Mistlefoe-$version-}"; done
           (cd out && sha256sum * | tee ../SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" out/* SHA256SUMS.txt --verify-tag \
-            --title "Mistlefoe $(cat VERSION)" --notes-file .github/release-notes.md
+            --title "Mistlefoe $version" --notes-file .github/release-notes.md

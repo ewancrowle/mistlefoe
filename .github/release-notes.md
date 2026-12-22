@@ -2,11 +2,10 @@ Online prop hunt in a Christmas village. Each app has its own copy of the server
 
 | System | Download |
 | --- | --- |
-| Windows 10 and 11 | `Mistlefoe-Windows-x86_64.zip` |
-| macOS 15+, Apple silicon | `Mistlefoe-macOS-arm64.zip` |
-| macOS 15+, Intel | `Mistlefoe-macOS-x86_64.zip` |
-| Linux (glibc 2.35, OpenSSL 3) | `Mistlefoe-Linux-x86_64.tar.gz` |
-| Browser files, for hosting | `Mistlefoe-Web.zip` |
+| Windows 10 and 11 | `Mistlefoe-<version>-Windows-x86_64.zip` |
+| macOS 15+, Apple silicon | `Mistlefoe-<version>-macOS-arm64.zip` |
+| macOS 15+, Intel | `Mistlefoe-<version>-macOS-x86_64.zip` |
+| Linux (glibc 2.35, OpenSSL 3) | `Mistlefoe-<version>-Linux-x86_64.tar.gz` |
 
 **The first start shows a warning**, because the apps are not signed with a paid developer certificate:
 

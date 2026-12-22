@@ -63,11 +63,10 @@ copy of the server, so there is nothing else to install: start it and choose **Q
 
 | System | File | First start |
 | --- | --- | --- |
-| Windows 10 and 11 | `Mistlefoe-Windows-x86_64.zip` | Extract it all, run `Mistlefoe.exe`. If SmartScreen stops it: **More info**, **Run anyway** |
-| macOS 15+, Apple silicon | `Mistlefoe-macOS-arm64.zip` | Open it once, then allow it in **System Settings**, **Privacy & Security** |
-| macOS 15+, Intel | `Mistlefoe-macOS-x86_64.zip` | The same |
-| Linux | `Mistlefoe-Linux-x86_64.tar.gz` | Extract it, run `./mistlefoe`. Needs glibc 2.35, OpenSSL 3, and X11 or XWayland |
-| Browser | `Mistlefoe-Web.zip` | Static files, for hosting next to a server |
+| Windows 10 and 11 | `Mistlefoe-<version>-Windows-x86_64.zip` | Extract it all, run `Mistlefoe.exe`. If SmartScreen stops it: **More info**, **Run anyway** |
+| macOS 15+, Apple silicon | `Mistlefoe-<version>-macOS-arm64.zip` | Open it once, then allow it in **System Settings**, **Privacy & Security** |
+| macOS 15+, Intel | `Mistlefoe-<version>-macOS-x86_64.zip` | The same |
+| Linux | `Mistlefoe-<version>-Linux-x86_64.tar.gz` | Extract it, run `./mistlefoe`. Needs glibc 2.35, OpenSSL 3, and X11 or XWayland |
 
 The warnings appear because the apps are not signed with a paid developer certificate.
 
