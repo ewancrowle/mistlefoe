@@ -1,6 +1,7 @@
 import Config
 
 if port = System.get_env("PORT"), do: config(:mistlefoe, port: String.to_integer(port))
+if port = System.get_env("METRICS_PORT"), do: config(:mistlefoe, metrics_port: String.to_integer(port))
 
 if bind = System.get_env("BIND") do
   {:ok, ip} = :inet.parse_address(String.to_charlist(bind))

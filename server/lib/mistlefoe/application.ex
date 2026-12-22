@@ -6,14 +6,25 @@ defmodule Mistlefoe.Application do
   @impl true
   def start(_type, _args) do
     Mistlefoe.World.init()
+    Mistlefoe.Metrics.init()
     port = Application.fetch_env!(:mistlefoe, :port)
 
+    ip = Application.get_env(:mistlefoe, :ip, {0, 0, 0, 0})
+
+    metrics =
+      case Application.get_env(:mistlefoe, :metrics_port) do
+        nil -> []
+        port -> [Supervisor.child_spec({Bandit, plug: Mistlefoe.Metrics, port: port, ip: ip}, id: :metrics)]
+      end
+
     children = [
+      {Registry, keys: :duplicate, name: Mistlefoe.Sockets},
       {Registry, keys: :unique, name: Mistlefoe.Registry},
       {DynamicSupervisor, name: Mistlefoe.RoomSupervisor, strategy: :one_for_one},
       Mistlefoe.Profiles,
       {DNSCluster, query: Application.get_env(:mistlefoe, :dns_cluster_query, :ignore)},
-      {Bandit, plug: Mistlefoe.Router, port: port, ip: Application.get_env(:mistlefoe, :ip, {0, 0, 0, 0})}
+      {Bandit, plug: Mistlefoe.Router, port: port, ip: ip}
+      | metrics
     ]
 
     # Set by the desktop app, which holds our stdin open for as long as it lives.

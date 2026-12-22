@@ -10,7 +10,7 @@ defmodule Mistlefoe.Room do
   morphs, tools, taunts, coins) is decided here.
   """
   use GenServer, restart: :temporary
-  alias Mistlefoe.{Bot, Data, Profiles, World}
+  alias Mistlefoe.{Bot, Data, Metrics, Profiles, World}
 
   @game Data.game()
   @tick div(1000, @game["tick_hz"])
@@ -107,9 +107,11 @@ defmodule Mistlefoe.Room do
     if room.empty_since && now - room.empty_since > @empty_after do
       {:stop, :normal, room}
     else
-      room = room |> regen(now) |> think(now) |> tend_decoys(now) |> clock(now)
-      snapshot(room, now)
-      {:noreply, room}
+      Metrics.time_tick(fn ->
+        room = room |> regen(now) |> think(now) |> tend_decoys(now) |> clock(now)
+        snapshot(room, now)
+        {:noreply, room}
+      end)
     end
   end
 
@@ -532,6 +534,7 @@ defmodule Mistlefoe.Room do
     if t == nil or p.taunt_at > now do
       room
     else
+      if p.pid, do: Metrics.taunted(p.role)
       everyone(room, %{t: "ev", e: "taunt", k: k, id: id, x: p.x, y: p.y, z: p.z}, &sees?(room, &1, p))
       room = alert_bots(room, p, t["loud"], now)
       room = update(room, id, &%{&1 | taunt_at: now + round((t["secs"] + @game["taunt_cooldown"]) * 1000)})
@@ -763,6 +766,8 @@ defmodule Mistlefoe.Room do
   end
 
   defp finish(room, winner, now) do
+    Metrics.round_won(winner)
+
     room =
       Enum.reduce(room.players, room, fn {id, p}, r ->
         {n, why} =

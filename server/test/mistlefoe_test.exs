@@ -190,4 +190,37 @@ defmodule MistlefoeTest do
       0 -> :ok
     end
   end
+
+  describe "metrics" do
+    test "counts rooms, taunts, rounds and ticks, and only answers on /metrics" do
+      value = fn name ->
+        conn = Mistlefoe.Metrics.call(Plug.Test.conn(:get, "/metrics"), [])
+        assert conn.status == 200
+        [_, v] = Regex.run(~r/^mistlefoe_#{Regex.escape(name)} (\S+)$/m, conn.resp_body)
+        {n, ""} = Float.parse(v)
+        n
+      end
+
+      watched = [~s(taunts_total{role="hider"}), ~s(rounds_total{winner="hiders"}), "room_tick_seconds_count"]
+      before = Map.new(watched, &{&1, value.(&1)})
+
+      {room, _} = open(%{"countdown" => 0.1, "hiding" => 0.1, "hunt" => 1, "results" => 5}, 1)
+      pid = client(room, who("Meter"))
+      assert value.(~s(players{kind="human"})) >= 1
+      game(room, pid, "start")
+      assert_receive {^pid, %{"t" => "phase", "phase" => "hunt"}}, 3000
+
+      # The bot may have been picked as the hider.
+      :sys.replace_state(room, fn r ->
+        %{r | players: Map.new(r.players, fn {i, p} -> {i, %{p | role: if(p.pid, do: :hider, else: :seeker)}} end)}
+      end)
+
+      game(room, pid, "taunt", %{"k" => 0})
+      assert_receive {^pid, %{"t" => "phase", "phase" => "results", "winner" => "hiders"}}, 4000
+      for name <- Enum.take(watched, 2), do: assert(value.(name) == before[name] + 1)
+      assert value.("room_tick_seconds_count") > before["room_tick_seconds_count"]
+      assert value.(~s(room_tick_seconds_bucket{le="+Inf"})) >= value.(~s(room_tick_seconds_bucket{le="0.05"}))
+      assert Mistlefoe.Metrics.call(Plug.Test.conn(:get, "/"), []).status == 404
+    end
+  end
 end

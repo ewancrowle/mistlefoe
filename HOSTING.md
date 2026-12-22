@@ -35,6 +35,26 @@ fly scale count 3          # each new machine gets its own volume
 To add a machine in another region, use `fly scale count 1 --region iad`. Players may then be in a room
 hosted far away from them, which adds delay.
 
+## Metrics
+
+Each machine serves Prometheus metrics at `/metrics` on port 9091. Fly scrapes them every 15 seconds, as
+set in `fly.toml`. The port is only open on Fly's private network. Look at them in
+[Fly's Grafana](https://fly-metrics.net), or run `fly proxy 9091` and open http://localhost:9091/metrics.
+
+For a ready-made dashboard, import [`grafana/mistlefoe.json`](grafana/mistlefoe.json): in Grafana, choose
+Dashboards, New, Import, upload the file, then pick the Prometheus data source at the top.
+
+| Question | Query |
+| --- | --- |
+| Players connected | `sum(mistlefoe_connections{app="mistlefoe"})` |
+| Rooms by phase | `sum by (phase) (mistlefoe_rooms{app="mistlefoe"})` |
+| Rounds an hour, by winner | `sum by (winner) (increase(mistlefoe_rounds_total{app="mistlefoe"}[1h]))` |
+| Slowest 1% of room ticks (trouble above 0.05) | `histogram_quantile(0.99, sum by (le) (rate(mistlefoe_room_tick_seconds_bucket{app="mistlefoe"}[5m])))` |
+| Is the cluster whole? (should equal the machine count) | `min(mistlefoe_cluster_nodes{app="mistlefoe"})` |
+
+Profiles are copied to every machine, so use `max(mistlefoe_profiles)`, not `sum`. To run the server with
+metrics elsewhere, set `METRICS_PORT`. The full list is in `server/lib/mistlefoe/metrics.ex`.
+
 ## From scratch
 
 ```sh

@@ -10,6 +10,7 @@ defmodule Mistlefoe.Socket do
   def init(_) do
     # Browsers answer pings even in background tabs, which keeps idle sockets open.
     Process.send_after(self(), :ping, 20_000)
+    Mistlefoe.Metrics.connected()
     {:ok, %{token: nil, room: nil, ref: nil, name: "Guest", color: 0, count: 0, window: now()}}
   end
 

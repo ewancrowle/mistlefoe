@@ -20,6 +20,8 @@ defmodule Mistlefoe.Profiles do
   def buy(token, id), do: call(token, {:buy, token, id})
   def rename(token, name, color), do: call(token, {:rename, token, name, color})
 
+  def count, do: :dets.info(@table, :size)
+
   defp call(token, msg) do
     owner = Enum.max_by([node() | Node.list()], &:erlang.phash2({token, &1}))
 

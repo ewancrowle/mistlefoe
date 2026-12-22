@@ -8,6 +8,7 @@ swap_size_mb = 256
 [env]
   PORT = "8080"
   BIND = "::"
+  METRICS_PORT = "9091"
   SITE_URL = "https://mistlefoe.pages.dev"
 
 # Each machine keeps its own copy of every player's coins and upgrades.
@@ -36,6 +37,12 @@ swap_size_mb = 256
     timeout = "3s"
     method = "GET"
     path = "/health"
+
+# Fly scrapes this from every machine over the private network. It is not part of
+# http_service, so it cannot be reached from the internet.
+[metrics]
+  port = 9091
+  path = "/metrics"
 
 [[vm]]
   size = "shared-cpu-1x"
