@@ -39,7 +39,7 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
 | 🎭 **23 disguises** | Barrels, snowmen, nutcrackers, lampposts and more |
 | 🔔 **6 taunts** | Earn coins, with more for taunting close to a seeker |
 | 🛠️ **8 upgrades** | Radar, freeze and cocoa for seekers; stun, decoy and dash for hiders |
-| 🌐 **Multiplayer** | Public and private rooms, invite codes, chat, and bots to fill empty places |
+| 🌐 **Multiplayer** | Public and private rooms, invite codes, chat (off on the public website), and bots to fill empty places |
 
 <table>
   <tr>

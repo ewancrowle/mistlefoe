@@ -211,7 +211,8 @@ void Game::shopPanel(float x, float y) {
 void Game::howToScreen() {
   float x, w = 620, h = 408, y = modal("How to play", w, h, gold, x);
   struct Row { const char *key, *what; };
-  const Row move[] = {{"WASD", "Walk"}, {"Space", "Hop, also onto props"}, {"Q  E", "Turn the camera"}, {"T", "Taunts"}, {"1  2  3", "Tools"}, {"Enter", "Chat"}, {"Tab", "Who is here"}};
+  std::vector<Row> move = {{"WASD", "Walk"}, {"Space", "Hop, also onto props"}, {"Q  E", "Turn the camera"}, {"T", "Taunts"}, {"1  2  3", "Tools"}, {"Enter", "Chat"}, {"Tab", "Who is here"}};
+  if (!net_.chat) std::erase_if(move, [](const Row& r) { return std::string_view(r.key) == "Enter"; });
   const Row hide[] = {{"F or click", "Become the prop you point at"}, {"Wheel or R", "Turn your prop"}, {"Shift", "Turn back into yourself"}};
   const Row seek[] = {{"Hold click", "Throw snowballs"}};
   auto rows = [&](float cx, float cy, const char* head, Color c, const Row* r, int n) {
@@ -227,7 +228,7 @@ void Game::howToScreen() {
     }
     return cy + 10;
   };
-  rows(x + 22, y, "Everyone", frost, move, 7);
+  rows(x + 22, y, "Everyone", frost, move.data(), int(move.size()));
   float by = rows(x + 312, y, "Hiders", {0x7fd08f}, hide, 3);
   rows(x + 312, by, "Seekers", {0xff8a80}, seek, 1);
   y += 190;

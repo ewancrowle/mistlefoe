@@ -356,7 +356,7 @@ void Game::controls(float dt) {
     else if (shopOpen_) shopOpen_ = false;
     else paused_ = !paused_;
   }
-  if (in_.wasPressed(Key::Enter) && !paused_ && !chatting_) {
+  if (net_.chat && in_.wasPressed(Key::Enter) && !paused_ && !chatting_) {
     chatting_ = true;
     chatField_.clear();
     ui_.focus("chat");

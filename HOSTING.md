@@ -35,6 +35,12 @@ fly scale count 3          # each new machine gets its own volume
 To add a machine in another region, use `fly scale count 1 --region iad`. Players may then be in a room
 hosted far away from them, which adds delay.
 
+## Chat
+
+The public servers run with `CHAT = "off"` in `fly.toml`: they drop what players type, and the game hides
+the chat box. The servers built into the desktop apps keep chat. Remove the line to turn it back on.
+Player and village names are still typed freely.
+
 ## Metrics
 
 Each machine serves Prometheus metrics at `/metrics` on port 9091. Fly scrapes them every 15 seconds, as

@@ -89,6 +89,7 @@ void Client::receive(const std::string& text) {
   } else if (t == "fix") {
     if (onFix) onFix({m["p"][0], m["p"][1], m["p"][2]}, m.value("hard", false));
   } else if (t == "welcome" || t == "profile") {
+    if (t == "welcome") chat = m.value("chat", true);
     coins = m["coins"];
     upgrades = m["ups"].get<std::map<std::string, int>>();
   } else if (t == "rooms") {

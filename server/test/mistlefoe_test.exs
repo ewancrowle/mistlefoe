@@ -68,6 +68,36 @@ defmodule MistlefoeTest do
     end
   end
 
+  test "CHAT=off drops what players type and says so on arrival" do
+    on_exit(fn -> Application.delete_env(:mistlefoe, :chat) end)
+
+    send_in = fn s, msg ->
+      case Mistlefoe.Socket.handle_in({JSON.encode!(msg), [opcode: :text]}, s) do
+        {:ok, s} -> {nil, s}
+        {:push, {:text, reply}, s} -> {JSON.decode!(reply), s}
+      end
+    end
+
+    for on <- [true, false] do
+      Application.put_env(:mistlefoe, :chat, on)
+      {_, code} = open()
+      {:ok, s} = Mistlefoe.Socket.init([])
+      {welcome, s} = send_in.(s, %{t: "hello", token: token(), name: "Ivy"})
+      assert welcome["chat"] == on
+
+      {_, s} = send_in.(s, %{t: "join", code: code})
+      {_, s} = send_in.(s, %{t: "chat", m: "hello there"})
+      # Waits until the room has handled everything sent so far.
+      state(s.room)
+      {:messages, inbox} = Process.info(self(), :messages)
+      assert Enum.any?(inbox, &match?({:push, _}, &1))
+      assert Enum.any?(inbox, fn m -> match?({:push, _}, m) and elem(m, 1) =~ "hello there" end) == on
+
+      Room.leave(s.room)
+      flush()
+    end
+  end
+
   test "coins buy upgrades until they run out" do
     t = token()
     assert Profiles.get(t).coins == 60
@@ -217,7 +247,8 @@ defmodule MistlefoeTest do
 
       game(room, pid, "taunt", %{"k" => 0})
       assert_receive {^pid, %{"t" => "phase", "phase" => "results", "winner" => "hiders"}}, 4000
-      for name <- Enum.take(watched, 2), do: assert(value.(name) == before[name] + 1)
+      # At least one more: rooms left over from other tests count here too.
+      for name <- Enum.take(watched, 2), do: assert(value.(name) >= before[name] + 1)
       assert value.("room_tick_seconds_count") > before["room_tick_seconds_count"]
       assert value.(~s(room_tick_seconds_bucket{le="+Inf"})) >= value.(~s(room_tick_seconds_bucket{le="0.05"}))
       assert Mistlefoe.Metrics.call(Plug.Test.conn(:get, "/"), []).status == 404

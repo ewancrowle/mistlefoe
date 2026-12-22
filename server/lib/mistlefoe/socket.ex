@@ -35,7 +35,8 @@ defmodule Mistlefoe.Socket do
     color = if m["color"] in 0..9, do: m["color"], else: 0
     profile = Profiles.rename(token, name, color)
     if s.room, do: Room.cast(s.room, self(), {:rename, name, color})
-    reply(profile_msg(profile, "welcome"), %{s | token: token, name: name, color: color})
+    welcome = Map.put(profile_msg(profile, "welcome"), :chat, chat?())
+    reply(welcome, %{s | token: token, name: name, color: color})
   end
 
   defp handle(_, _, %{token: nil} = s), do: {:ok, s}
@@ -79,7 +80,7 @@ defmodule Mistlefoe.Socket do
   defp handle("chat", %{"m" => text}, %{room: room} = s) when room != nil do
     case clean(text, 80, "") do
       "" -> :ok
-      msg -> Room.cast(room, self(), {:chat, msg})
+      msg -> if chat?(), do: Room.cast(room, self(), {:chat, msg})
     end
 
     {:ok, s}
@@ -91,6 +92,9 @@ defmodule Mistlefoe.Socket do
   end
 
   defp handle(_, _, s), do: {:ok, s}
+
+  # On unless the server was started with CHAT=off.
+  defp chat?, do: Application.get_env(:mistlefoe, :chat, true)
 
   defp enter(pid, s) do
     s = leave(s)

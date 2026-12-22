@@ -9,6 +9,8 @@ swap_size_mb = 256
   PORT = "8080"
   BIND = "::"
   METRICS_PORT = "9091"
+  # No player chat on the public servers. The desktop apps' own servers keep it.
+  CHAT = "off"
   SITE_URL = "https://mistlefoe.pages.dev"
 
 # Each machine keeps its own copy of every player's coins and upgrades.

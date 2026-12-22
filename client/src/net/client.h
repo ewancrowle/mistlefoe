@@ -75,6 +75,7 @@ class Client {
   int selfId = -1;
   std::string code, roomName;
   bool isPublic = false;
+  bool chat = true;  // whether this server lets players chat
   int maxPlayers = 0;
   std::map<int, PlayerInfo> players;
   Phase phase = Phase::Lobby;
