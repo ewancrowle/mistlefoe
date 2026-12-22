@@ -14,7 +14,7 @@ website. **A deploy restarts the machines, which ends any rounds being played.**
 
 | GitHub setting | What it is |
 | --- | --- |
-| Secret `FLY_API_TOKEN` | A deploy token for this app only: `fly tokens create deploy -a mistlefoe`. It lasts a year |
+| Secret `FLY_API_TOKEN` | A Fly token that can deploy. `fly tokens create deploy -a mistlefoe`, run while logged in, makes one limited to this app |
 | Secret `CLOUDFLARE_API_TOKEN` | A token that can edit Cloudflare Pages |
 | Secret `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account |
 | Variable `DEPLOY` | `true` to deploy. Anything else turns deploys off |
@@ -43,6 +43,8 @@ echo "RELEASE_COOKIE=$(openssl rand -hex 32)" | fly secrets import --stage
 fly deploy && fly scale count 2
 npx wrangler pages project create mistlefoe --production-branch main
 ```
+
+The Fly account needs a credit card. Without one, Fly stops every machine after five minutes.
 
 Then add `mistlefoe.crowle.me` under the Pages project's custom domains. If you use another app name or
 domain, change them in `fly.toml` and `.github/workflows/ci.yml`.
