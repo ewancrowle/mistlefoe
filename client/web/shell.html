@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="theme-color" content="#231c33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Mistlefoe</title>
 <!-- scripts/prepare_site.sh puts an address here when the game server is on another host. -->
 <meta name="mistlefoe-server" content="same-origin">
@@ -16,6 +20,12 @@
   #fail { display: none; }
   .failed #fail { display: block; }
   .failed #load { display: none; }
+  /* Phones and tablets. The class is set by platform_web.cpp. */
+  .touch, .touch body { position: fixed; inset: 0; height: auto; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .touch canvas { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; touch-action: none; }
+  #insets { position: fixed; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  /* Invisible fields over the drawn ones. Under 16px, iOS zooms in on them. */
+  .field { position: fixed; display: none; box-sizing: border-box; margin: 0; padding: 0 8px; border: 0; opacity: 0; font-size: 16px; -webkit-user-select: text; user-select: text; }
 </style>
 </head>
 <body>

@@ -1,5 +1,6 @@
 #include "gfx/ui.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "core/data.h"
@@ -47,6 +48,22 @@ const char* const kIcons[] = {
     "...#####..." "..##...##.." "..#.....#.." "..#.....#.." ".#########." ".#########." ".####.####." ".####.####." ".#########." ".#########." "...........",
     // Snowball
     "...#####..." ".#########." ".###..####." "###..######" "###.#######" "###########" "###########" "##########." ".########.." ".#######..." "...####....",
+    // Menu
+    "..........." ".#########." ".#########." "..........." "..........." ".#########." ".#########." "..........." "..........." ".#########." ".#########.",
+    // Hop
+    ".....#....." "....###...." "...#####..." "..#######.." ".#########." "....###...." "....###...." "....###...." "..........." ".#########." "...........",
+    // TurnLeft
+    "...#......." "..##......." ".########.." "..##....##." "...#.....##" ".........##" ".........##" "........##." "..#######.." "..######..." "...........",
+    // TurnRight
+    ".......#..." ".......##.." "..########." ".##....##.." "##.....#..." "##........." "##........." ".##........" "..#######.." "...######.." "...........",
+    // Hide
+    "..#######.." ".#.......#." ".#########." ".#.#...#.#." ".#.#...#.#." ".#.#...#.#." ".#.#...#.#." ".#########." ".#.......#." "..#######.." "...........",
+    // Person
+    "....###...." "...#####..." "...#####..." "....###...." "..#######.." ".#########." ".##.###.##." ".##.###.##." "....###...." "...##.##..." "...##.##...",
+    // Spin
+    "...#####..." "..#######.." "..#######.." "...#####..." "..........." "..#.....#.." ".##.....##." "###########" ".##.....##." "..#.....#.." "...........",
+    // Chat
+    ".#########." "###########" "###########" "##.##.##.##" "###########" "###########" ".#########." "...###....." "...##......" "...#......." "...........",
 };
 constexpr int kIconSize = 11;
 static_assert(sizeof(kIcons) / sizeof(kIcons[0]) == size_t(Icon::Count));
@@ -122,8 +139,28 @@ void Ui::init(Renderer& r) {
 void Ui::begin(const Input& in, int fbw, int fbh, float dt) {
   in_ = in;
   time_ += dt;
-  s_ = std::max(1, std::min(fbh / 440, fbw / 720));
+  touch_ = in.touch;
+  if (touch_) {
+    const float shorter = float(std::min(fbw, fbh));
+    s_ = std::max(1, int(std::lround(in.density * (shorter / in.density >= 600 ? 1.35f : 1.0f))));
+    while (s_ > 1 && shorter / s_ < 250) s_--;
+  } else {
+    s_ = std::max(1, std::min(fbh / 440, fbw / 720));
+  }
   w_ = fbw / s_, h_ = fbh / s_;
+  if (touch_) {
+    left_ = std::ceil(in.insetLeft / s_), top_ = std::ceil(in.insetTop / s_);
+    right_ = std::ceil(in.insetRight / s_), bottom_ = std::ceil(in.insetBottom / s_);
+    dt_ = dt;
+    const float y = in.mouseY / s_;
+    dragY_ = held_ && in.mouseDown ? y - my_ : 0;
+    held_ = in.mouseDown;
+    if (!scrollSeen_) scrollId_.clear();
+    scrollSeen_ = false;
+    lastSolids_.swap(solids_);
+    solids_.clear();
+    std::erase_if(consumed_, [&](long id) { return std::none_of(in.fingers.begin(), in.fingers.end(), [&](const Finger& f) { return f.id == id && !f.pressed; }); });
+  }
   mx_ = in.mouseX / s_, my_ = in.mouseY / s_;
   verts_.clear();
   idx_.clear();
@@ -134,6 +171,15 @@ void Ui::begin(const Input& in, int fbw, int fbh, float dt) {
 
 void Ui::quad(float x, float y, float w, float h, float u0, float v0, float u1, float v1, Color c) {
   if (verts_.size() > 65000 || c.a <= 0) return;
+  if (clipping_) {
+    x = std::floor(x), y = std::floor(y);
+    const float x0 = std::max(x, clip_.x), y0 = std::max(y, clip_.y), x1 = std::min(x + w, clip_.x + clip_.w), y1 = std::min(y + h, clip_.y + clip_.h);
+    if (x1 <= x0 || y1 <= y0) return;
+    const float du = (u1 - u0) / w, dv = (v1 - v0) / h;
+    u1 = u0 + (x1 - x) * du, v1 = v0 + (y1 - y) * dv;
+    u0 += (x0 - x) * du, v0 += (y0 - y) * dv;
+    x = x0, y = y0, w = x1 - x0, h = y1 - y0;
+  }
   uint16_t b = uint16_t(verts_.size());
   uint32_t k = pack(c);
   float X0 = std::floor(x) * s_, Y0 = std::floor(y) * s_, X1 = X0 + w * s_, Y1 = Y0 + h * s_;
@@ -160,6 +206,7 @@ void Ui::panel(float x, float y, float w, float h, Color fill) {
   rect(x + 2, y + 2, w - 4, h - 4, fill);
   rect(x + 3, y + 2, w - 6, 1, theme::line);
   if (hit(x, y, w, h)) over_ = true;
+  solid(x, y, w, h);
 }
 
 // The market stalls' cloth, scallops and all.
@@ -262,9 +309,79 @@ void Ui::bar(float x, float y, float w, float h, float v, Color c) {
   rect(x, y, f, 2, lighten(c, 0.35f));
 }
 
-bool Ui::hit(float x, float y, float w, float h) { return mx_ >= x && my_ >= y && mx_ < x + w && my_ < y + h; }
+bool Ui::covers(float x, float y) const {
+  return std::any_of(lastSolids_.begin(), lastSolids_.end(), [&](const Rect& r) { return r.has(x, y); });
+}
+
+bool Ui::consumed(long finger) const { return std::find(consumed_.begin(), consumed_.end(), finger) != consumed_.end(); }
+
+bool Ui::pad(float x, float y, float w, float h, Icon i, const std::string& label, Color face, bool enabled) {
+  const Rect r{x - 3, y - 3, w + 6, h + 6};
+  solid(r.x, r.y, r.w, r.h);
+  bool hit = false, held = false;
+  for (auto& f : in_.fingers) {
+    if (!r.has(f.startX / s_, f.startY / s_)) continue;
+    held |= f.down;
+    if (f.pressed && !consumed(f.id)) hit = true, consumed_.push_back(f.id);
+  }
+  if (!enabled) face = theme::panel;
+  const float a = enabled ? 0.92f : 0.6f, d = held && enabled ? 2 : 0;
+  rect(x - 1, y + 1, w + 2, h - 2, {theme::ink.c, a});
+  rect(x + 1, y - 1, w - 2, 2, {theme::ink.c, a});
+  rect(x + 1, y + h - 1, w - 2, 2, {theme::ink.c, a});
+  rect(x, y + d, w, h - d, {held && enabled ? lighten(face, 0.2f).c : face.c, a});
+  if (enabled) rect(x + 1, y + d, w - 2, 1, lighten(face, 0.45f));
+  const int size = w >= 60 ? 3 : 2;
+  const float art = float(kIconSize * size), gap = label.empty() ? 0 : 14;
+  icon(i, x + std::floor((w - art) * 0.5f), y + d + std::floor((h - art - gap) * 0.5f), enabled ? theme::cream : theme::dim, size);
+  if (!label.empty()) shadowText(x + w * 0.5f, y + d + std::floor((h + art - gap) * 0.5f) + 3, label, enabled ? theme::cream : theme::dim, 1, Align::Center);
+  return hit && enabled;
+}
+
+FieldEdit Ui::systemField(const char* id, float x, float y, float w, float h, std::string& value, size_t max, bool upper) {
+  if (!touch_ || !platform || !interactive_) return {};
+  if (clipping_ && (y < clip_.y || y + h > clip_.y + clip_.h)) return {};
+  const float s = float(s_);
+  FieldEdit e = platform->editField(id, x * s, y * s, w * s, h * s, value, max, upper);
+  if (e.focused) focus_ = id;
+  else if (focus_ == id) focus_.clear();
+  return e;
+}
+
+float Ui::beginScroll(const char* id, float x, float y, float w, float h) {
+  if (scrollId_ != id) scrollId_ = id, scroll_ = scrollSpeed_ = scrollContent_ = 0;
+  scrollSeen_ = true;
+  const float most = std::max(0.0f, scrollContent_ - h);
+  if (held_ && hit(x, y, w, h)) {
+    scroll_ -= dragY_;
+    if (dt_ > 0) scrollSpeed_ = scrollSpeed_ * 0.6f - dragY_ / dt_ * 0.4f;
+  } else {
+    scroll_ += scrollSpeed_ * dt_;
+    scrollSpeed_ *= std::exp(-4 * dt_);
+  }
+  if (scroll_ <= 0 || scroll_ >= most) scrollSpeed_ = 0;
+  scroll_ = clamp(scroll_, 0, most);
+  clip_ = {x, y, w, h};
+  clipping_ = true;
+  return y - std::floor(scroll_);
+}
+
+void Ui::endScroll(float yEnd) {
+  clipping_ = false;
+  scrollContent_ = yEnd - (clip_.y - std::floor(scroll_));
+  if (scrollContent_ <= clip_.h + 1) return;
+  const float bar = std::max(20.0f, std::floor(clip_.h * clip_.h / scrollContent_));
+  rect(clip_.x + clip_.w - 4, clip_.y, 3, clip_.h, theme::ink);
+  rect(clip_.x + clip_.w - 4, clip_.y + std::floor((clip_.h - bar) * scroll_ / (scrollContent_ - clip_.h)), 3, bar, theme::soft);
+}
+
+bool Ui::hit(float x, float y, float w, float h) {
+  if (clipping_ && !clip_.has(mx_, my_)) return false;
+  return mx_ >= x && my_ >= y && mx_ < x + w && my_ < y + h;
+}
 
 bool Ui::clicked(float x, float y, float w, float h) {
+  solid(x, y, w, h);
   if (!hit(x, y, w, h)) return false;
   over_ = true;
   if (!interactive_ || !in_.mousePressed) return false;
@@ -276,6 +393,7 @@ bool Ui::button(float x, float y, float w, float h, const std::string& label, Co
   bool hot = enabled && interactive_ && hit(x, y, w, h);
   bool held = hot && in_.mouseDown;
   if (hit(x, y, w, h)) over_ = true;
+  solid(x, y, w, h);
   if (!enabled) face = theme::panelLight, lip = theme::panel;
   float d = held ? 2 : 0;
   rect(x + 1, y - 1 + d, w - 2, h + 2 - d, theme::ink);
@@ -288,10 +406,12 @@ bool Ui::button(float x, float y, float w, float h, const std::string& label, Co
 }
 
 bool Ui::textField(const char* id, float x, float y, float w, std::string& value, size_t max, const char* hint, bool upper) {
-  const float h = 24;
-  if (clicked(x, y, w, h)) focus_ = id;
-  bool on = focus_ == id && interactive_, enter = false;
-  if (on) {
+  const float h = touch_ ? 38 : 24, ty = y + std::floor((h - kCap) * 0.5f);
+  FieldEdit edit;
+  if (touch_) edit = systemField(id, x, y, w, h, value, max, upper);
+  else if (clicked(x, y, w, h)) focus_ = id;
+  bool on = focus_ == id && interactive_, enter = edit.enter;
+  if (on && !touch_) {
     for (char c : in_.text)
       if (value.size() < max && c >= 32 && c < 127) value.push_back(upper ? char(std::toupper(c)) : c);
     if (in_.wasPressed(Key::Backspace) && !value.empty()) value.pop_back();
@@ -299,24 +419,35 @@ bool Ui::textField(const char* id, float x, float y, float w, std::string& value
   }
   rect(x - 1, y - 1, w + 2, h + 2, on ? theme::gold : theme::line);
   rect(x, y, w, h, theme::ink);
-  if (value.empty() && !on) text(x + 8, y + 7, hint, theme::dim);
-  else text(x + 8, y + 7, value, theme::cream);
-  if (on && std::fmod(time_, 1.0f) < 0.55f) rect(x + 9 + textWidth(value), y + 5, 2, 14, theme::gold);
+  if (value.empty() && !on) text(x + 8, ty, hint, theme::dim);
+  else text(x + 8, ty, value, theme::cream);
+  if (on && std::fmod(time_, 1.0f) < 0.55f) rect(x + 9 + textWidth(value), ty - 2, 2, 14, theme::gold);
   return enter;
 }
 
 bool Ui::toggle(float x, float y, float w, const std::string& label, bool& v) {
+  const float tall = touch_ ? 40 : 24;
+  y += (tall - 24) * 0.5f;
   text(x, y + 7, label, theme::cream);
   float bx = x + w - 38;
   rect(bx - 1, y + 2, 40, 20, theme::ink);
   rect(bx, y + 3, 38, 18, v ? theme::green : theme::panelLight);
   rect(v ? bx + 21 : bx + 1, y + 4, 16, 16, theme::cream);
-  if (!clicked(x, y, w, 24)) return false;
+  if (!clicked(x, y - (tall - 24) * 0.5f, w, tall)) return false;
   v = !v;
   return true;
 }
 
 bool Ui::stepper(float x, float y, float w, const std::string& label, int& v, int lo, int hi, const std::string& shown) {
+  if (touch_) {
+    const float bx = x + w - 136;
+    const int old = v;
+    text(x, y + 15, label, theme::cream);
+    if (button(bx, y + 1, 42, 38, "-", theme::panelLight, theme::ink, v > lo)) v--;
+    text(bx + 68, y + 15, shown, theme::gold, 1, Align::Center);
+    if (button(bx + 94, y + 1, 42, 38, "+", theme::panelLight, theme::ink, v < hi)) v++;
+    return v != old;
+  }
   text(x, y + 7, label, theme::cream);
   float bx = x + w - 112;
   int old = v;

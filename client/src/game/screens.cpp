@@ -22,7 +22,9 @@ void Game::drawUi(float dt) {
   if (shownCoins_ < 0 || std::abs(shownCoins_ - net_.coins) > 200) shownCoins_ = net_.coins;
   if (shownCoins_ != net_.coins) shownCoins_ += net_.coins > shownCoins_ ? 1 : -std::min(3, shownCoins_ - net_.coins);
 
-  if (net_.inRoom()) {
+  if (ui_.touch()) {
+    net_.inRoom() ? touchHud(dt) : touchMenus();
+  } else if (net_.inRoom()) {
     hud(dt);
   } else {
     switch (screen_) {
@@ -51,7 +53,7 @@ void Game::drawUi(float dt) {
   if (toastAge_ < 2.6f) {
     float a = clamp((2.6f - toastAge_) * 2, 0, 1), drop = clamp(toastAge_ * 6, 0, 1);
     int size = ui_.textWidth(toast_, 2) < ui_.width() - 40 ? 2 : 1;
-    float y = net_.inRoom() ? 96.0f : 60.0f;
+    float y = (net_.inRoom() ? ui_.touch() ? 114.0f : 96.0f : 60.0f) + ui_.top();
     y -= std::floor((1 - drop) * 12);
     float w = ui_.textWidth(toast_, size) + 40;
     ui_.rect(std::floor(ui_.width() * 0.5f - w * 0.5f), y - 9, w, size * 10 + 18.0f, {ink.c, a * 0.78f});
@@ -170,6 +172,28 @@ void Game::joinScreen() {
   if (ui_.button(x + w - 160, y + 88, 140, 32, "Join", green, greenDark, ready) || ((enter || in_.wasPressed(Key::Enter)) && ready)) net_.send({{"t", "join"}, {"code", codeField_}});
 }
 
+std::string Game::statText(const Upgrade& u, int l) {
+  std::string v = std::to_string(u.value[l]);
+  v = v.substr(0, v.find('.') + (std::fmod(u.value[l], 1.0f) > 0.01f ? 2 : 0));
+  return v + (u.unit[0] == '%' ? "" : " ") + u.unit + (u.cooldown[l] ? ", every " + std::to_string(u.cooldown[l]) + " s" : "");
+}
+
+bool Game::buyButton(const Upgrade& u, float x, float y, float w, float h) {
+  const int lvl = net_.upgrade(u.id);
+  const float mid = x + w * 0.5f, ty = y + std::floor((h - 14) * 0.5f);
+  if (lvl >= 3) {
+    ui_.text(mid, ty + 2, "Complete", gold, 1, Align::Center);
+    return false;
+  }
+  const bool can = net_.coins >= u.cost[lvl];
+  const bool bought = ui_.button(x, y, w, h, "", can ? goldDark : panelLight, can ? Color(0x6d4318) : ink, can);
+  const std::string cost = std::to_string(u.cost[lvl]);
+  const float tw = ui_.textWidth(cost) + 16;
+  ui_.icon(Icon::Coin, mid - tw * 0.5f, ty, can ? gold : dim);
+  ui_.text(mid - tw * 0.5f + 16, ty, cost, can ? white : dim);
+  return bought;
+}
+
 void Game::shopPanel(float x, float y) {
   const float w = 600, h = 338;
   ui_.panel(x, y, w, h);
@@ -187,23 +211,10 @@ void Game::shopPanel(float x, float y) {
     ui_.text(x + 82, ry + 9, u.name, cream);
     for (int i = 0; i < 3; i++) ui_.rect(x + 92 + ui_.textWidth(u.name) + i * 12, ry + 11, 9, 7, i < lvl ? gold : ink);
     ui_.text(x + 82, ry + 26, u.desc, soft);
-    auto stat = [&](int l) {
-      std::string v = std::to_string(u.value[l]);
-      v = v.substr(0, v.find('.') + (std::fmod(u.value[l], 1.0f) > 0.01f ? 2 : 0));
-      return v + (u.unit[0] == '%' ? "" : " ") + u.unit + (u.cooldown[l] ? ", every " + std::to_string(u.cooldown[l]) + " s" : "");
-    };
+    auto stat = [&](int l) { return statText(u, l); };
     ui_.text(x + 82, ry + 43, lvl ? stat(lvl - 1) : "Not owned yet", lvl ? frost : dim);
     if (lvl > 0 && lvl < 3) ui_.text(x + 92 + ui_.textWidth(stat(lvl - 1)), ry + 43, "> " + stat(lvl), dim);
-    if (lvl >= 3) {
-      ui_.text(x + w - 78, ry + 26, "Complete", gold, 1, Align::Center);
-    } else {
-      bool can = net_.coins >= u.cost[lvl];
-      if (ui_.button(x + w - 128, ry + 16, 100, 30, "", can ? goldDark : panelLight, can ? Color(0x6d4318) : ink, can)) net_.send({{"t", "buy"}, {"id", u.id}});
-      std::string cost = std::to_string(u.cost[lvl]);
-      float tw = ui_.textWidth(cost) + 16;
-      ui_.icon(Icon::Coin, x + w - 78 - tw * 0.5f, ry + 24, can ? gold : dim);
-      ui_.text(x + w - 78 - tw * 0.5f + 16, ry + 24, cost, can ? white : dim);
-    }
+    if (buyButton(u, x + w - 128, ry + 16, 100, 30)) net_.send({{"t", "buy"}, {"id", u.id}});
     ry += 68;
   }
 }
@@ -364,12 +375,12 @@ void Game::worldLabels() {
     auto& kind = gameData().props[p.kind];
     if (p.kind != ownProp() && at({p.x, kind.h + 0.35f, p.z}, x, y)) {
       std::string label = kind.name;
-      float w = ui_.textWidth(label) + 34;
+      const bool key = !ui_.touch();
+      float w = ui_.textWidth(label) + (key ? 34 : 16);
       x = std::floor(x - w * 0.5f), y = std::floor(y - 24);
       ui_.rect(x, y, w, 20, {ink.c, 0.88f});
-      ui_.rect(x + 4, y + 3, 15, 14, gold);
-      ui_.text(x + 8, y + 5, "F", ink);
-      ui_.text(x + 26, y + 5, label, cream);
+      if (key) ui_.rect(x + 4, y + 3, 15, 14, gold), ui_.text(x + 8, y + 5, "F", ink);
+      ui_.text(x + (key ? 26 : 8), y + 5, label, cream);
     }
   }
 }

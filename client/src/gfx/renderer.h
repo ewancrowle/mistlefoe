@@ -60,6 +60,7 @@ class Renderer {
   bool init(void* window, void* display, int w, int h);
   void resize(int w, int h);
   void setPixelSize(int px);  // 0 picks one from the window height
+  void setRows(float rows);   // how many low-res rows the automatic size aims for
   int width() const { return w_; }
   int height() const { return h_; }
 
@@ -90,6 +91,7 @@ class Renderer {
   void setSceneUniforms();
 
   int w_ = 0, h_ = 0, px_ = 3, pxSetting_ = 0, lw_ = 0, lh_ = 0;
+  float rows_ = 360;
   FrameParams f_;
   std::vector<Light> lights_;
   std::vector<Mesh> meshes_;

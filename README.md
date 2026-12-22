@@ -39,6 +39,7 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
 | 🎭 **23 disguises** | Barrels, snowmen, nutcrackers, lampposts and more |
 | 🔔 **6 taunts** | Earn coins, with more for taunting close to a seeker |
 | 🛠️ **8 upgrades** | Radar, freeze and cocoa for seekers; stun, decoy and dash for hiders |
+| 📱 **Phones and tablets** | Touch controls and menus of their own, upright or sideways, in the browser |
 | 🌐 **Multiplayer** | Public and private rooms, invite codes, chat (off on the public website), and bots to fill empty places |
 
 <table>
@@ -141,6 +142,17 @@ flowchart LR
 | <kbd>T</kbd> | Taunts |
 | <kbd>Enter</kbd>, <kbd>Tab</kbd>, <kbd>Esc</kbd> | Chat, player list, menu |
 
+On a phone or tablet:
+
+| Touch | Action |
+| --- | --- |
+| Drag on the left | Walk |
+| **Hide**, or tap a prop in reach | Become the prop (hider) |
+| Tap or hold anywhere | Throw snowballs there (seeker) |
+| Buttons | Hop, turn the camera, tools, taunts, menu |
+
+On an iPhone, **Add to Home Screen** plays it full screen. On Android there is a switch in Settings.
+
 ## Under the hood
 
 ```mermaid
@@ -166,7 +178,7 @@ the walls. Seekers are not sent hider positions while hiders are hiding.
 | `shared/game.json` | Props, taunts, upgrades, prices and timings |
 | `shared/village.json` | The map, written by `scripts/gen_village.py` |
 | `client/src/gfx` | Renderer, and the code that models every prop and building |
-| `client/src/game` | Game state, scene and screens |
+| `client/src/game` | Game state, scene and screens; `touch.cpp` has the touch controls and menus |
 | `client/src/platform` | The only platform-specific code |
 | `client/shaders` | `fs_pixel.sc` holds the port of `RenderPixelatedPass` |
 | `server/lib/mistlefoe/room.ex` | Rooms and the rules |

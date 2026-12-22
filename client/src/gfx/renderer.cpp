@@ -110,6 +110,12 @@ void Renderer::setPixelSize(int px) {
   createTargets();
 }
 
+void Renderer::setRows(float rows) {
+  if (rows == rows_) return;
+  rows_ = rows;
+  createTargets();
+}
+
 void Renderer::resize(int w, int h) {
   if (w == w_ && h == h_) return;
   w_ = w, h_ = h;
@@ -129,7 +135,7 @@ void Renderer::destroyTargets() {
 
 void Renderer::createTargets() {
   destroyTargets();
-  px_ = pxSetting_ > 0 ? pxSetting_ : std::max(1, int(std::lround(h_ / 360.0)));
+  px_ = pxSetting_ > 0 ? pxSetting_ : std::max(1, int(std::lround(h_ / rows_)));
   // Two spare pixels hide the sub-pixel scroll at the borders.
   lw_ = (w_ + px_ - 1) / px_ + 2;
   lh_ = (h_ + px_ - 1) / px_ + 2;

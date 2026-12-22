@@ -21,6 +21,7 @@ bool Game::init() {
   if (!renderer_.init(platform_.windowHandle(), platform_.displayHandle(), w, h)) return false;
   ui_.init(renderer_);
   ui_.onClick = [this] { audio_.play(Sfx::Click); };
+  ui_.platform = &platform_;
   buildScene();
 
   auto number = [&](const char* key, int def, int lo, int hi) {
@@ -92,7 +93,7 @@ void Game::bindNetwork() {
     feed_.clear();
     me_ = {};
     me_.pos = {4, 0, 1};
-    paused_ = shopOpen_ = taunting_ = chatting_ = settingsOpen_ = howOpen_ = false;
+    paused_ = shopOpen_ = taunting_ = chatting_ = settingsOpen_ = howOpen_ = peopleOpen_ = false;
     lastPhase_ = Phase::Lobby;
     camYawTarget_ = kPi / 4;
     ui_.focus(nullptr);
@@ -104,7 +105,7 @@ void Game::bindNetwork() {
     for (auto e : reg_.view<Decoy>()) gone.push_back(e);
     for (auto e : reg_.view<Ping>()) gone.push_back(e);
     reg_.destroy(gone.begin(), gone.end());
-    paused_ = shopOpen_ = taunting_ = chatting_ = settingsOpen_ = howOpen_ = false;
+    paused_ = shopOpen_ = taunting_ = chatting_ = settingsOpen_ = howOpen_ = peopleOpen_ = false;
     screen_ = Screen::Title;
     frost_.clear();
     camYawTarget_ = kPi / 4;
@@ -314,7 +315,7 @@ void Game::handleEvent(const json& e) {
 
 Game::Target Game::pick() const {
   V3 o, d;
-  renderer_.pickRay(in_.mouseX, in_.mouseY, o, d);
+  renderer_.pickRay(pointer_.x, pointer_.y, o, d);
   Target t;
   float best = -o.y / d.y;
   t.point = o + d * best;
@@ -345,6 +346,7 @@ Game::Target Game::pick() const {
 // --- own player --------------------------------------------------------------------
 
 void Game::controls(float dt) {
+  if (!in_.touch) pointer_ = {in_.mouseX, in_.mouseY, !ui_.mouseOver(), in_.mouseDown, in_.mousePressed};
   target_ = {};
   fireLeft_ = std::max(0.0f, fireLeft_ - dt);
   if (!net_.inRoom()) return;
@@ -352,7 +354,7 @@ void Game::controls(float dt) {
   if (in_.wasPressed(Key::Escape)) {
     if (chatting_) chatting_ = false, ui_.focus(nullptr);
     else if (taunting_) taunting_ = false;
-    else if (settingsOpen_ || howOpen_) settingsOpen_ = howOpen_ = false;
+    else if (settingsOpen_ || howOpen_ || peopleOpen_) settingsOpen_ = howOpen_ = peopleOpen_ = false;
     else if (shopOpen_) shopOpen_ = false;
     else paused_ = !paused_;
   }
@@ -373,7 +375,7 @@ void Game::controls(float dt) {
   if (busy || net_.phase == Phase::Results || blindfolded()) return;
 
   const bool lobby = !playing();
-  const bool overUi = ui_.mouseOver();
+  const bool overUi = !pointer_.here;
   if (!overUi) target_ = pick();
   const bool mayMorph = hiding() || lobby;
 
@@ -382,7 +384,10 @@ void Game::controls(float dt) {
     auto& p = village_.props[size_t(i)];
     return std::hypot(p.x - me_.pos.x, p.z - me_.pos.z);
   };
-  if (!mayMorph || (target_.any && reach(target_.prop) > gameData().morphRange)) target_.any = false;
+  if (!mayMorph || (target_.any && reach(target_.prop) > gameData().morphRange)) {
+    if (in_.touch && hiding() && pointer_.pressed && target_.any) toast("Get closer to that first", theme::cream);
+    target_.any = false;
+  }
   if (mayMorph) {
     int choice = target_.any ? target_.prop : -1;
     const bool pointed = choice >= 0;
@@ -393,7 +398,7 @@ void Game::controls(float dt) {
     }
     target_.prop = choice;
     target_.any = choice >= 0;
-    bool click = in_.mousePressed && pointed && !overUi && !lobby;
+    bool click = pointer_.pressed && pointed && !overUi && !lobby;
     if ((in_.wasPressed(Key::F) || click) && choice >= 0) {
       net_.send({{"t", "morph"}, {"i", choice}});
       me_.propYaw = village_.props[size_t(choice)].yaw;
@@ -404,7 +409,8 @@ void Game::controls(float dt) {
   }
 
   const bool armed = (seeking() && net_.phase == Phase::Hunt) || lobby;
-  if (armed && in_.mouseDown && !overUi && fireLeft_ <= 0 && net_.me.stunned <= 0 && net_.me.chilled <= 0 && !(lobby && !in_.mousePressed)) {
+  if (armed && pointer_.down && !overUi && fireLeft_ <= 0 && net_.me.stunned <= 0 && net_.me.chilled <= 0 && !(lobby && !pointer_.pressed)) {
+    threw_ = true;
     V3 a = target_.point;
     net_.send({{"t", "fire"}, {"a", {a.x, std::max(a.y, 0.15f), a.z}}});
     int lvl = net_.upgrade("mittens");
@@ -444,6 +450,11 @@ void Game::walk(float dt) {
     x = float(in_.isDown(Key::D) || in_.isDown(Key::Right)) - float(in_.isDown(Key::A) || in_.isDown(Key::Left));
     y = float(in_.isDown(Key::W) || in_.isDown(Key::Up)) - float(in_.isDown(Key::S) || in_.isDown(Key::Down));
   }
+  if (input && stick_.on) {
+    x = stick_.x, y = stick_.y;
+    speed *= clamp(std::hypot(x, y), 0, 1);
+    walked_ |= speed > 0;
+  }
   V3 f = cam_.forward(), r = cam_.right();
   V3 dir = normalize({f.x, 0, f.z}) * y + r * x;
   float len = std::hypot(dir.x, dir.z);
@@ -453,7 +464,7 @@ void Game::walk(float dt) {
     float want = std::atan2(dir.x, dir.z);
     me_.yaw += wrapAngle(want - me_.yaw) * (1 - std::exp(-14 * dt));
   }
-  if (seeking() && net_.phase == Phase::Hunt && !ui_.mouseOver()) {
+  if (seeking() && net_.phase == Phase::Hunt && pointer_.here) {
     float want = std::atan2(target_.point.x - me_.pos.x, target_.point.z - me_.pos.z);
     if (target_.point.x != 0 || target_.point.z != 0) me_.yaw += wrapAngle(want - me_.yaw) * (1 - std::exp(-20 * dt));
   }
@@ -477,7 +488,11 @@ void Game::updateCamera(float dt) {
   if (net_.inRoom()) {
     V3 want = me_.pos;
     // Lean towards the pointer a little, more so for seekers looking for shapes.
-    if (!paused_ && !ui_.mouseOver() && !blindfolded()) {
+    if (in_.touch) {
+      // No pointer to lean towards, so look a little ahead of the walk.
+      V3 f = cam_.forward();
+      if (stick_.on) want += cam_.right() * (stick_.x * 1.2f) + normalize({f.x, 0, f.z}) * (stick_.y * 1.2f);
+    } else if (!paused_ && !ui_.mouseOver() && !blindfolded()) {
       float lead = seeking() ? 2.6f : 1.4f;
       float mx = in_.mouseX / std::max(1, renderer_.width()) - 0.5f, my = 0.5f - in_.mouseY / std::max(1, renderer_.height());
       V3 f = cam_.forward();
@@ -485,13 +500,13 @@ void Game::updateCamera(float dt) {
     }
     want.y = me_.pos.y * 0.5f + 0.6f;
     cam_.target = {approach(cam_.target.x, want.x, 9, dt), approach(cam_.target.y, want.y, 6, dt), approach(cam_.target.z, want.z, 9, dt)};
-    cam_.height = approach(cam_.height, 15.5f, 4, dt);
+    cam_.height = approach(cam_.height, viewMetres(15.5f), 4, dt);
   } else {
     // The menu drifts gently around the plaza.
     float t = float(now_);
     V3 want{3.4f + std::sin(t * 0.09f) * 0.9f, 2.0f, 2.2f + std::cos(t * 0.07f) * 0.7f};
     cam_.target = lerp(want, cam_.target, std::exp(-2 * dt));
-    cam_.height = approach(cam_.height, 16.5f, 2, dt);
+    cam_.height = approach(cam_.height, viewMetres(16.5f), in_.touch ? 9.0f : 2.0f, dt);
   }
   cam_.yaw += wrapAngle(camYawTarget_ - cam_.yaw) * (1 - std::exp(-9 * dt));
 
@@ -618,15 +633,21 @@ void Game::frame(float dt, const Input& in) {
   int w, h;
   platform_.framebufferSize(w, h);
   if (w < 16 || h < 16) return;
+  if (in_.touch) renderer_.setRows(viewMetres(360));
   renderer_.resize(w, h);
   if (platform_.audioAllowed()) audio_.start();
 
   net_.update(dt);
   self_ = net_.self();
 
+  if (in_.touch) {
+    readTouch();
+    if (awake_ != net_.inRoom()) platform_.keepAwake(awake_ = net_.inRoom());
+  }
   // The interface is laid out first so the world knows when the pointer is taken.
   ui_.begin(in_, w, h, dt);
   drawUi(dt);
+  if (in_.touch) platform_.finishFields(!ui_.typing());
   controls(dt);
   updateEffects(dt);
   updateCamera(dt);

@@ -79,6 +79,7 @@ add_library(mistlefoe_core STATIC
   client/src/game/game.cpp
   client/src/game/scene.cpp
   client/src/game/screens.cpp
+  client/src/game/touch.cpp
   ${GEN}/embedded.cpp
   ${SHADER_HEADERS})
 target_include_directories(mistlefoe_core PUBLIC client/src PRIVATE ${GEN})

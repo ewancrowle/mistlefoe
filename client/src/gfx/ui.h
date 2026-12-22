@@ -21,7 +21,7 @@ constexpr Color red{0xc93a3c}, redDark{0x8b2636}, green{0x3f8a52}, greenDark{0x2
 constexpr Color blue{0x5a78cf}, blueDark{0x374a8c}, frost{0x9fdcf5}, white{0xffffff};
 }  // namespace theme
 
-enum class Icon { Coin, Radar, Freeze, Cocoa, Mittens, Stun, Decoy, Dash, Varnish, Crown, Clock, Note, Lock, Snowball, Count };
+enum class Icon { Coin, Radar, Freeze, Cocoa, Mittens, Stun, Decoy, Dash, Varnish, Crown, Clock, Note, Lock, Snowball, Menu, Hop, TurnLeft, TurnRight, Hide, Person, Spin, Chat, Count };
 Icon iconFor(const std::string& upgradeId);
 
 enum class Align { Left, Center, Right };
@@ -37,6 +37,13 @@ class Ui {
   int width() const { return w_; }
   int height() const { return h_; }
   int scale() const { return s_; }
+  // On a touch screen a unit is close to a CSS pixel, so 40 is a fingertip.
+  bool touch() const { return touch_; }
+  // Edges of the part that no notch, corner or home bar covers.
+  float left() const { return left_; }
+  float top() const { return top_; }
+  float right() const { return float(w_) - right_; }
+  float bottom() const { return float(h_) - bottom_; }
   float mouseX() const { return mx_; }
   float mouseY() const { return my_; }
   bool mouseOver() const { return over_; }  // pointer is on some widget or panel
@@ -58,6 +65,18 @@ class Ui {
   bool textField(const char* id, float x, float y, float w, std::string& value, size_t max, const char* hint, bool upper = false);
   bool toggle(float x, float y, float w, const std::string& label, bool& v);
   bool stepper(float x, float y, float w, const std::string& label, int& v, int lo, int hi, const std::string& shown);
+  // Fires the moment any finger lands on it, so it works while others are held.
+  bool pad(float x, float y, float w, float h, Icon i, const std::string& label, Color face, bool enabled = true);
+  // An invisible system text field, for bringing up a phone's keyboard.
+  FieldEdit systemField(const char* id, float x, float y, float w, float h, std::string& value, size_t max, bool upper = false);
+  // A part that is dragged up and down when it does not fit. Returns the y for
+  // the content; endScroll takes the y where it ended.
+  float beginScroll(const char* id, float x, float y, float w, float h);
+  void endScroll(float yEnd);
+  float scrolled(const char* id, float unknown) const { return scrollId_ == id ? scrollContent_ : unknown; }  // content height
+  bool covers(float x, float y) const;  // was some widget here in the last frame
+  bool consumed(long finger) const;     // a pad has already acted on it
+
   bool hit(float x, float y, float w, float h);     // hovered
   bool clicked(float x, float y, float w, float h);
   void focus(const char* id) { focus_ = id ? id : ""; }
@@ -66,6 +85,7 @@ class Ui {
   float textWidth(const std::string& s, int size = 1) const;
 
   std::function<void()> onClick;  // for a sound
+  Platform* platform = nullptr;   // for system text fields
 
   const std::vector<UiVertex>& vertices() const { return verts_; }
   const std::vector<uint16_t>& indices() const { return idx_; }
@@ -87,6 +107,21 @@ class Ui {
   float mx_ = 0, my_ = 0, time_ = 0;
   bool over_ = false, interactive_ = true;
   std::string focus_;
+
+  struct Rect {
+    float x, y, w, h;
+    bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
+  };
+  void solid(float x, float y, float w, float h) {
+    if (touch_) solids_.push_back({x, y, w, h});
+  }
+  bool touch_ = false, clipping_ = false, scrollSeen_ = false, held_ = false;
+  float left_ = 0, top_ = 0, right_ = 0, bottom_ = 0;
+  Rect clip_{};
+  std::vector<Rect> solids_, lastSolids_;
+  std::vector<long> consumed_;
+  std::string scrollId_;
+  float scroll_ = 0, scrollSpeed_ = 0, scrollContent_ = 0, dragY_ = 0, dt_ = 0;
 };
 
 }  // namespace mf

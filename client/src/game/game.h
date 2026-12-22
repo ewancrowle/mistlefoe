@@ -1,6 +1,7 @@
 #pragma once
 #include <entt/entt.hpp>
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -103,6 +104,30 @@ class Game {
   void coinCounter(float x, float y);
   bool backButton(float x, float y);
   float modal(const std::string& title, float w, float h, Color cloth, float& x);
+  static std::string statText(const Upgrade& u, int level);
+  bool buyButton(const Upgrade& u, float x, float y, float w, float h);
+
+  // touch.cpp: the same screens for phones and tablets
+  void readTouch();
+  bool covered() const { return paused_ || shopOpen_ || settingsOpen_ || howOpen_ || peopleOpen_ || net_.phase == Phase::Results; }
+  float viewMetres(float desktop) const;
+  float sheet(const char* id, const std::string& title, float w, Color cloth, float& x, bool* back, float top = 0);
+  void touchMenus();
+  void touchTitle();
+  void touchBrowse();
+  void touchCreate();
+  void touchJoin();
+  void touchSettings(bool& open);
+  void touchHowTo(bool& open);
+  void touchShop(bool* back, float top = 0);
+  void touchHud(float dt);
+  void touchLobby(float mid);
+  void touchPads(float dt);
+  void touchTaunts();
+  void touchPause();
+  void touchPeople();
+  void touchResults();
+  void touchChat(float mid);
 
   Platform& platform_;
   Renderer renderer_;
@@ -129,6 +154,21 @@ class Game {
   float fireLeft_ = 0;
   Phase lastPhase_ = Phase::Lobby;
   int lastTick_ = 0;
+
+  // Where the player points in the world: the mouse, or a finger that is not
+  // busy with the joystick or a button.
+  struct Pointer {
+    float x = 0, y = 0;
+    bool here = false, down = false, pressed = false;
+  } pointer_;
+  enum class Job { None, Ui, Stick, World };
+  std::map<long, Job> jobs_;  // what each finger on the screen is doing
+  struct Stick {
+    bool on = false;
+    V2 base, tip;  // UI units
+    float x = 0, y = 0;  // -1 to 1, y up
+  } stick_;
+  bool peopleOpen_ = false, walked_ = false, threw_ = false, awake_ = false;
 
   Screen screen_ = Screen::Title;
   std::string name_ = "Guest", token_, codeField_, roomField_, chatField_, invite_;
