@@ -15,7 +15,8 @@ Become a barrel. Honk at the seekers. Try not to get snowballed.
 ![macOS](https://img.shields.io/badge/macOS-Metal-333333?logo=apple&logoColor=white)
 
 ✨ **The game was one-shot by Claude Opus 5.6** ✨<br>
-<sub>One prompt and three reference images. The macOS app came in a follow-up.</sub>
+<sub>One prompt and three reference images.<br>
+Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this video</a> by <a href="https://www.youtube.com/@eduardoschildt">Eduardo Schildt</a>.</sub>
 
 <img src="docs/title.jpg" width="100%" alt="Title screen over the village square, with a decorated tree and market stalls">
 
@@ -25,7 +26,7 @@ Become a barrel. Honk at the seekers. Try not to get snowballed.
 
 ## Features
 
-| | |
+| Feature | What you get |
 | --- | --- |
 | 🎨 **3D pixel art** | Angled 3/4 camera, outlines after three.js `RenderPixelatedPass`, golden hour fading to night |
 | 🏘️ **Built in code** | Every building, prop and player is modelled programmatically; sounds and carols are synthesised |
