@@ -1,0 +1,15 @@
+defmodule Mistlefoe.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :mistlefoe,
+      version: "0.1.0",
+      elixir: "~> 1.18",
+      start_permanent: Mix.env() == :prod,
+      deps: [{:bandit, "~> 1.16"}, {:websock_adapter, "~> 0.7"}, {:plug, "~> 1.16"}]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger], mod: {Mistlefoe.Application, []}]
+end

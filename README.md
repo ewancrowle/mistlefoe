@@ -1,0 +1,146 @@
+<div align="center">
+
+<img src="docs/icon.png" width="96" alt="">
+
+# Mistlefoe
+
+**Online prop hunt in a Christmas village.**<br>
+Become a barrel. Honk at the seekers. Try not to get snowballed.
+
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)
+![bgfx](https://img.shields.io/badge/renderer-bgfx-8B2F3A)
+![EnTT](https://img.shields.io/badge/ECS-EnTT-2F6B4F)
+![Elixir](https://img.shields.io/badge/server-Elixir-4B275F?logo=elixir&logoColor=white)
+![Web](https://img.shields.io/badge/web-WebGL2-C47F1C?logo=webassembly&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-Metal-333333?logo=apple&logoColor=white)
+
+✨ **The game was one-shot by Claude Opus 5.6** ✨<br>
+<sub>One prompt and three reference images. The macOS app came in a follow-up.</sub>
+
+<img src="docs/title.jpg" width="100%" alt="Title screen over the village square, with a decorated tree and market stalls">
+
+[Features](#features) · [Run it](#run-it) · [macOS app](#macos-app) · [How to play](#how-to-play) · [Under the hood](#under-the-hood)
+
+</div>
+
+## Features
+
+| | |
+| --- | --- |
+| 🎨 **3D pixel art** | Angled 3/4 camera, outlines after three.js `RenderPixelatedPass`, golden hour fading to night |
+| 🏘️ **Built in code** | Every building, prop and player is modelled programmatically; sounds and carols are synthesised |
+| 🎭 **23 disguises** | Barrels, snowmen, nutcrackers, lampposts and more |
+| 🔔 **6 taunts** | Earn coins, with more for taunting close to a seeker |
+| 🛠️ **8 upgrades** | Radar, freeze and cocoa for seekers; stun, decoy and dash for hiders |
+| 🌐 **Multiplayer** | Public and private rooms, invite codes, chat, and bots to fill empty places |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/hiding.jpg" alt="A player disguised as a barrel"><br><p align="center"><sub><b>Blend in</b>: one of these barrels is a player</sub></p></td>
+    <td width="50%"><img src="docs/radar.jpg" alt="Radar rings around nearby hiders"><br><p align="center"><sub><b>Seek</b>: radar rings show who is close</sub></p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/night.jpg" alt="The village at night with lit windows"><br><p align="center"><sub><b>Nightfall</b>: the hunt ends after dark</sub></p></td>
+    <td><img src="docs/upgrades.jpg" alt="The upgrade shop"><br><p align="center"><sub><b>Upgrade</b>: spend the coins you earn</sub></p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/barn.jpg" alt="A red barn among snowy pines"><br><p align="center"><sub><b>The barn</b></sub></p></td>
+    <td><img src="docs/pond.jpg" alt="A frozen pond with snowmen"><br><p align="center"><sub><b>The frozen pond</b></sub></p></td>
+  </tr>
+</table>
+
+## Run it
+
+Needs CMake, Ninja, Emscripten, Python 3.10+ and Elixir (`brew install cmake ninja emscripten elixir`).
+
+```sh
+./scripts/setup.sh        # fetch pinned dependencies into third_party/
+./scripts/build_web.sh    # build the client into server/priv/static
+cd server
+mix deps.get
+mix run --no-halt         # http://localhost:4000
+```
+
+`PORT` sets the port and `DATA_DIR` where player profiles are kept. Add `?room=CODE` to the URL to
+join a room directly, or `?server=wss://...` to use a different server.
+
+## macOS app
+
+```sh
+./scripts/package_macos.sh   # dist/Mistlefoe.app and dist/Mistlefoe-macOS.zip
+```
+
+The app has its own copy of the server, so it runs without Elixir installed. It builds for the
+processor of the machine you run the script on, and needs the macOS version the script prints (set by
+the Erlang and OpenSSL it copies in). In the app's menu:
+
+- **Let Others on My Network Join** opens the built-in server to your network. The Invite button then
+  copies a link that works in a browser.
+- **Connect to Server…** uses a server somewhere else instead.
+
+Its profiles and server log are in `~/Library/Application Support/Mistlefoe`.
+
+The signature is ad hoc. To give the app to other people without Gatekeeper blocking it, sign with a
+Developer ID (`SIGN_ID="Developer ID Application: ..."`) and notarize it, which the script does not do.
+
+## How to play
+
+```mermaid
+flowchart LR
+    A([Lobby]) --> B([Countdown<br>8 s]) --> C([Hide<br>28 s]) --> D([Hunt<br>3 min]) --> E([Results<br>12 s]) --> A
+```
+
+- 🙈 **Hiders** turn into props and survive the hunt. Caught hiders join the seekers.
+- ❄️ **Seekers** throw snowballs. Every miss costs warmth, and a cold seeker has to stop and thaw.
+
+| Key | Action |
+| --- | --- |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, <kbd>Space</kbd> | Walk, hop |
+| <kbd>Q</kbd> / <kbd>E</kbd> | Turn the camera |
+| <kbd>F</kbd> or click | Become the prop (hider) |
+| Wheel or <kbd>R</kbd>, <kbd>Shift</kbd> | Rotate the disguise, drop it |
+| Hold click | Throw snowballs (seeker) |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Tools |
+| <kbd>T</kbd> | Taunts |
+| <kbd>Enter</kbd>, <kbd>Tab</kbd>, <kbd>Esc</kbd> | Chat, player list, menu |
+
+## Under the hood
+
+```mermaid
+flowchart LR
+    subgraph Client["C++ client · bgfx + EnTT"]
+        W[Web<br>WebGL2]
+        M[macOS<br>Metal]
+    end
+    S["Elixir server<br>one process per room"]
+    J[("shared/*.json<br>rules and map")]
+    Client <-- WebSocket --> S
+    J -. compiled into .-> Client
+    J -. compiled into .-> S
+```
+
+The server decides everything except a player's own walking, which it checks against a speed limit and
+the walls. Seekers are not sent hider positions while hiders are hiding.
+
+| Path | What's there |
+| --- | --- |
+| `shared/game.json` | Props, taunts, upgrades, prices and timings |
+| `shared/village.json` | The map, written by `scripts/gen_village.py` |
+| `client/src/gfx` | Renderer, and the code that models every prop and building |
+| `client/src/game` | Game state, scene and screens |
+| `client/src/platform` | The only platform-specific code |
+| `client/shaders` | `fs_pixel.sc` holds the port of `RenderPixelatedPass` |
+| `server/lib/mistlefoe/room.ex` | Rooms and the rules |
+
+After changing anything in `shared/`, rebuild the client and restart the server.
+
+## Tests
+
+```sh
+(cd server && mix test)
+cmake -S . -B build/native -G Ninja -DMF_BUILD_TESTS=ON && cmake --build build/native && build/native/mistlefoe_tests
+```
+
+## Windows
+
+Not implemented yet. `client/src/platform/desktop/README.md` lists what it needs.

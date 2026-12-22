@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Draws the app icon (a player in a Santa hat, on snow at dusk) as a PNG."""
+import struct, sys, zlib
+
+N, SCALE = 32, 32  # 32x32 pixel art, saved at 1024x1024
+px = [[(0, 0, 0, 0)] * N for _ in range(N)]
+
+def put(x, y, c):
+    if 0 <= x < N and 0 <= y < N:
+        px[y][x] = c + (255,)
+
+# rounded tile: dusk sky over snow
+for y in range(3, 29):
+    for x in range(3, 29):
+        dx, dy = max(8 - x, x - 23, 0), max(8 - y, y - 23, 0)
+        if dx * dx + dy * dy <= 30:
+            sky = (48 + y * 2, 38 + y, 78 + y * 2)
+            put(x, y, sky if y < 22 else (222, 228, 246))
+for x, y in [(7, 8), (24, 6), (22, 12), (8, 17), (25, 18), (11, 5)]:
+    put(x, y, (255, 255, 255))
+# shadow, pyramid body (lit on the left), sphere head
+for x in range(10, 25):
+    put(x, 26, (176, 184, 214))
+for y in range(16, 27):
+    half = (y - 15) * 7 // 11
+    for x in range(16 - half, 16 + half + 1):
+        put(x, y, (226, 72, 72) if x <= 16 else (158, 40, 58))
+for y in range(9, 18):
+    for x in range(11, 22):
+        if (x - 16) ** 2 + (y - 13) ** 2 <= 19:
+            put(x, y, (255, 224, 196) if x + y < 29 else (224, 172, 148))
+put(14, 13, (48, 34, 58)); put(18, 13, (48, 34, 58))
+# hat
+for y, (a, b) in enumerate([(17, 19), (14, 20), (13, 20), (12, 21)], start=5):
+    for x in range(a, b + 1):
+        put(x, y, (214, 52, 60))
+for x in range(11, 22):
+    put(x, 9, (250, 246, 238))
+for x, y in [(20, 5), (21, 5), (20, 4), (21, 4)]:
+    put(x, y, (250, 246, 238))
+
+rows = b"".join(b"\0" + b"".join(bytes(p) * SCALE for p in row) for row in px for _ in range(SCALE))
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+with open(sys.argv[1], "wb") as f:
+    f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", N * SCALE, N * SCALE, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
