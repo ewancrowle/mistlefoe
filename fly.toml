@@ -1,0 +1,45 @@
+# Game servers. Deployed by CI; see HOSTING.md.
+app = "mistlefoe"
+primary_region = "lhr"
+kill_signal = "SIGTERM"
+kill_timeout = "15s"
+swap_size_mb = 256
+
+[env]
+  PORT = "8080"
+  BIND = "::"
+  SITE_URL = "https://mistlefoe.crowle.me"
+
+# Each machine keeps its own copy of every player's coins and upgrades.
+[[mounts]]
+  source = "data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Rooms live in memory, and a machine can host a room whose players are all
+  # connected through another one, so machines must not stop by themselves.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 2
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 400
+    hard_limit = 600
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "15s"
+    timeout = "3s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[deploy]
+  strategy = "rolling"

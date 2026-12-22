@@ -12,6 +12,7 @@ defmodule Mistlefoe.Application do
       {Registry, keys: :unique, name: Mistlefoe.Registry},
       {DynamicSupervisor, name: Mistlefoe.RoomSupervisor, strategy: :one_for_one},
       Mistlefoe.Profiles,
+      {DNSCluster, query: Application.get_env(:mistlefoe, :dns_cluster_query, :ignore)},
       {Bandit, plug: Mistlefoe.Router, port: port, ip: Application.get_env(:mistlefoe, :ip, {0, 0, 0, 0})}
     ]
 

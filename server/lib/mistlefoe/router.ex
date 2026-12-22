@@ -17,10 +17,17 @@ defmodule Mistlefoe.Router do
   get "/" do
     index = Application.app_dir(:mistlefoe, "priv/static/index.html")
 
-    if File.exists?(index) do
-      conn |> put_resp_content_type("text/html") |> send_file(200, index)
-    else
-      send_resp(conn, 503, "The client is not built yet. Run ./scripts/build_web.sh")
+    cond do
+      # The website is somewhere else. Keep the query, so ?room= links still work.
+      site = Application.get_env(:mistlefoe, :site_url) ->
+        query = if conn.query_string == "", do: "", else: "?" <> conn.query_string
+        conn |> put_resp_header("location", site <> "/" <> query) |> send_resp(302, "")
+
+      File.exists?(index) ->
+        conn |> put_resp_content_type("text/html") |> send_file(200, index)
+
+      true ->
+        send_resp(conn, 503, "The client is not built yet. Run ./scripts/build_web.sh")
     end
   end
 

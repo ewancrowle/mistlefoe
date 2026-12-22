@@ -24,6 +24,8 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
 
 <img src="docs/title.jpg" width="100%" alt="Title screen over the village square, with a decorated tree and market stalls">
 
+**[▶ Play in your browser](https://mistlefoe.crowle.me)**
+
 [Features](#features) · [Download](#download) · [Build it](#build-it) · [How to play](#how-to-play) · [Under the hood](#under-the-hood)
 
 </div>
@@ -77,7 +79,8 @@ The warnings appear because the apps are not signed with a paid developer certif
 | Use another server | **Connect to Server…** in the menu | `./mistlefoe --server ADDRESS` |
 
 When hosting, the Invite button copies a link that works in a browser, so friends don't need the app.
-To host for the internet, run `server/bin/mistlefoe start` from the Linux download, or build the server.
+To play the desktop app on the public servers, use the address `wss://mistlefoe.fly.dev/ws`.
+To host your own, run `server/bin/mistlefoe start` from the Linux download. [HOSTING.md](HOSTING.md) covers the public setup.
 
 ## Build it
 

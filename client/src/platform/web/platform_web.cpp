@@ -25,7 +25,8 @@ EM_JS(char*, js_token, (), {
 });
 EM_JS(char*, js_server, (), {
   const q = new URLSearchParams(location.search).get("server");
-  return stringToNewUTF8(q || (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  const site = document.querySelector('meta[name="mistlefoe-server"]').content;
+  return stringToNewUTF8(q || (site !== "same-origin" && site) || (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
 });
 EM_JS(char*, js_room, (), {
   return stringToNewUTF8((new URLSearchParams(location.search).get("room") || "").replace(/[^a-z]/gi, "").toUpperCase().slice(0, 4));
