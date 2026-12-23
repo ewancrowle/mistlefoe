@@ -33,16 +33,22 @@ void Client::update(float dt) {
     socket_->send(hello_);
   };
   socket_->onMessage = [this](const std::string& s) { receive(s); };
-  socket_->onClose = [this] {
-    bool was = inRoom();
-    online_ = false;
-    selfId = -1;
-    players.clear();
-    retry_ = backoff_ = std::min(backoff_ * 2, 8.0f);
-    if (was && onLeft) onLeft();
-    if (was && onError) onError("Lost the connection to the village");
-    socket_.reset();
-  };
+  socket_->onClose = [this] { dropped(); };
+}
+
+void Client::dropped() {
+  bool was = inRoom();
+  online_ = false;
+  selfId = -1;
+  players.clear();
+  retry_ = backoff_ = std::min(backoff_ * 2, 8.0f);
+  if (was && onLeft) onLeft();
+  if (was && onError) onError("Lost the connection to the village");
+  socket_.reset();
+}
+
+void Client::disconnect() {
+  if (socket_) dropped();
 }
 
 static Phase phaseOf(const std::string& s) {

@@ -18,7 +18,7 @@ Game::Game(Platform& p) : platform_(p), village_(Village::load()), net_(p) {}
 bool Game::init() {
   int w, h;
   platform_.framebufferSize(w, h);
-  if (!renderer_.init(platform_.windowHandle(), platform_.displayHandle(), w, h)) return false;
+  if (!renderer_.init(platform_.windowHandle(), platform_.displayHandle(), platform_.contextHandle(), w, h)) return false;
   ui_.init(renderer_);
   ui_.onClick = [this] { audio_.play(Sfx::Click); };
   ui_.platform = &platform_;
@@ -79,6 +79,17 @@ V3 Game::bodyPosition(int id) const {
   return p;
 }
 
+void Game::idle(float dt) {
+  now_ = platform_.seconds();
+  net_.update(dt);
+}
+
+void Game::invite(const std::string& code) {
+  invite_ = codeField_ = code;
+  if (net_.inRoom()) invited_ = true, leaveRoom();
+  else screen_ = Screen::Join;
+}
+
 void Game::leaveRoom() {
   net_.send({{"t", "leave"}});
   paused_ = false;
@@ -106,7 +117,8 @@ void Game::bindNetwork() {
     for (auto e : reg_.view<Ping>()) gone.push_back(e);
     reg_.destroy(gone.begin(), gone.end());
     paused_ = shopOpen_ = taunting_ = chatting_ = settingsOpen_ = howOpen_ = peopleOpen_ = false;
-    screen_ = Screen::Title;
+    screen_ = invited_ ? Screen::Join : Screen::Title;
+    invited_ = false;
     frost_.clear();
     camYawTarget_ = kPi / 4;
   };
@@ -634,7 +646,7 @@ void Game::frame(float dt, const Input& in) {
   platform_.framebufferSize(w, h);
   if (w < 16 || h < 16) return;
   if (in_.touch) renderer_.setRows(viewMetres(360));
-  renderer_.resize(w, h);
+  renderer_.resize(platform_.windowHandle(), w, h);
   if (platform_.audioAllowed()) audio_.start();
 
   net_.update(dt);
@@ -642,6 +654,7 @@ void Game::frame(float dt, const Input& in) {
 
   if (in_.touch) {
     readTouch();
+    readPad(dt);
     if (awake_ != net_.inRoom()) platform_.keepAwake(awake_ = net_.inRoom());
   }
   // The interface is laid out first so the world knows when the pointer is taken.

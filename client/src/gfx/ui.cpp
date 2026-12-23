@@ -166,7 +166,105 @@ void Ui::begin(const Input& in, int fbw, int fbh, float dt) {
   idx_.clear();
   over_ = false;
   interactive_ = true;
-  if (in.mousePressed) focus_.clear();
+  playstation_ = in.pad.playstation;
+  choose();
+  if (in_.mousePressed) focus_.clear();
+}
+
+void Ui::navigate(int screen, int dx, int dy, bool press, float scroll) {
+  navigating_ = true;
+  if (screen != choiceScreen_) choiceScreen_ = screen, chosen_ = false, choices_.clear();  // those are the old screen's
+  moveX_ = dx, moveY_ = dy, choicePress_ = press, push_ = scroll;
+}
+
+// Finds the selected widget among those of the last frame, and moves on from it.
+void Ui::choose() {
+  lastChoices_.swap(choices_);
+  choices_.clear();
+  const bool on = navigating_ && !lastChoices_.empty();
+  if (!on) {
+    chosen_ = navigating_ = false;
+    return;
+  }
+  navigating_ = false;  // until it is asked for again
+  auto middle = [](const Rect& r) { return V2{r.x + r.w * 0.5f, r.y + r.h * 0.5f}; };
+  if (chosen_) {
+    // The same widget, or whatever has taken its place.
+    const V2 at = middle(choice_.r);
+    float best = 40;
+    const Choice* same = nullptr;
+    for (auto& c : lastChoices_) {
+      const V2 m = middle(c.r);
+      const float d = std::hypot(m.x - at.x, m.y - at.y);
+      if (c.scrolls == choice_.scrolls && d < best) best = d, same = &c;
+    }
+    chosen_ = same;
+    if (same) choice_ = *same;
+  }
+  if (!chosen_) {
+    // The largest is what the screen is for.
+    chosen_ = true;
+    choice_ = lastChoices_[0];
+    for (auto& c : lastChoices_)
+      if (c.r.w * c.r.h > choice_.r.w * choice_.r.h + 1) choice_ = c;
+  } else if (moveX_ || moveY_) {
+    Rect from = shown(choice_);
+    // Scrolled out of sight, it counts as being at the edge it left by.
+    if (choice_.scrolls) from.y = std::max(choiceClip_.y, std::min(from.y, choiceClip_.y + choiceClip_.h - from.h));
+    const V2 a = middle(from);
+    float best = 1e9f;
+    const Choice* next = nullptr;
+    for (auto& c : lastChoices_) {
+      const Rect r = shown(c);
+      const V2 b = middle(r);
+      const float along = moveX_ ? (b.x - a.x) * float(moveX_) : (b.y - a.y) * float(moveY_);
+      if (along < 3) continue;
+      const float gap = moveX_ ? std::max({0.0f, r.y - (from.y + from.h), from.y - (r.y + r.h)}) : std::max({0.0f, r.x - (from.x + from.w), from.x - (r.x + r.w)});
+      const float aside = moveX_ ? std::fabs(b.y - a.y) : std::fabs(b.x - a.x);
+      if (moveX_ && gap > 0) continue;  // sideways stays in the row
+      if (const float score = along + gap * 3 + aside * 0.3f; score < best) best = score, next = &c;
+    }
+    if (next) choice_ = *next;
+    else push_ += float(moveY_) * 60;  // nothing more to select, but maybe to read
+  }
+  pointAtChoice();
+  in_.mousePressed = choicePress_;
+  in_.mouseDown = false;
+}
+
+void Ui::pointAtChoice() {
+  const Rect r = shown(choice_);
+  mx_ = r.x + r.w * 0.5f, my_ = r.y + r.h * 0.5f;
+}
+
+void Ui::drawChoice() {
+  if (!chosen_) return;
+  Rect r = shown(choice_);
+  if (choice_.scrolls) clip_ = choiceClip_, clipping_ = true;
+  const float out = 3 + std::floor(std::fmod(time_, 0.8f) * 2.5f);
+  frame(r.x - out, r.y - out, r.w + out * 2, r.h + out * 2, theme::gold, 2);
+  clipping_ = false;
+}
+
+void Ui::badge(Button b, float x, float y) {
+  static const char* const names[] = {"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "^", "v", "<", ">", "Menu", "View"};
+  static const char* const sony[] = {"", "", "", "", "L1", "R1", "L2", "R2", "^", "v", "<", ">", "Options", "Create"};
+  static constexpr Color face[] = {0x7fd08f, 0xff8a80, 0x8fb4ff, 0xf0b440};
+  static const char* const shapes[] = {"#.....#.#...#...#.#.....#.....#.#...#...#.#.....#", "..###...#...#.#.....##.....##.....#.#...#...###..",
+                                       "########.....##.....##.....##.....##.....########", "...#......#.....#.#....#.#...#...#..#...#.#######"};
+  const size_t i = size_t(b);
+  const std::string name = playstation_ ? sony[i] : names[i];
+  const float w = name.empty() ? 15 : std::max(15.0f, textWidth(name) + 8);
+  x = std::floor(x - w * 0.5f), y = std::floor(y - 7.5f);
+  rect(x + 1, y - 1, w - 2, 17, theme::ink);
+  rect(x - 1, y + 1, w + 2, 13, theme::ink);
+  const Color c = i < 4 ? face[i] : theme::cream;
+  if (name.empty()) {
+    for (int k = 0; k < 49; k++)
+      if (shapes[i][k] == '#') rect(x + 4 + float(k % 7), y + 4 + float(k / 7), 1, 1, c);
+  } else {
+    text(x + w * 0.5f, y + 4, name, c, 1, Align::Center);
+  }
 }
 
 void Ui::quad(float x, float y, float w, float h, float u0, float v0, float u1, float v1, Color c) {
@@ -359,9 +457,17 @@ float Ui::beginScroll(const char* id, float x, float y, float w, float h) {
     scroll_ += scrollSpeed_ * dt_;
     scrollSpeed_ *= std::exp(-4 * dt_);
   }
+  if (chosen_) {
+    scroll_ += push_;
+    // Keep the selected widget in sight, unless this is about reading past it.
+    if (choice_.scrolls && push_ == 0 && (moveX_ || moveY_ || choicePress_))
+      scroll_ = std::min(std::max(scroll_, choice_.r.y + choice_.r.h + 8 - (y + h)), choice_.r.y - 8 - y);
+    push_ = 0, scrollSpeed_ = 0;
+  }
   if (scroll_ <= 0 || scroll_ >= most) scrollSpeed_ = 0;
   scroll_ = clamp(scroll_, 0, most);
-  clip_ = {x, y, w, h};
+  clip_ = choiceClip_ = {x, y, w, h};
+  if (chosen_ && choice_.scrolls) pointAtChoice();
   clipping_ = true;
   return y - std::floor(scroll_);
 }
@@ -382,6 +488,7 @@ bool Ui::hit(float x, float y, float w, float h) {
 
 bool Ui::clicked(float x, float y, float w, float h) {
   solid(x, y, w, h);
+  offer(x, y, w, h);
   if (!hit(x, y, w, h)) return false;
   over_ = true;
   if (!interactive_ || !in_.mousePressed) return false;
@@ -408,7 +515,11 @@ bool Ui::button(float x, float y, float w, float h, const std::string& label, Co
 bool Ui::textField(const char* id, float x, float y, float w, std::string& value, size_t max, const char* hint, bool upper) {
   const float h = touch_ ? 38 : 24, ty = y + std::floor((h - kCap) * 0.5f);
   FieldEdit edit;
-  if (touch_) edit = systemField(id, x, y, w, h, value, max, upper);
+  if (touch_) {
+    edit = systemField(id, x, y, w, h, value, max, upper);
+    offer(x, y, w, h);
+    if (chosen_ && in_.mousePressed && hit(x, y, w, h)) platform->openField(id);
+  }
   else if (clicked(x, y, w, h)) focus_ = id;
   bool on = focus_ == id && interactive_, enter = edit.enter;
   if (on && !touch_) {

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the app icon (a player in a Santa hat, on snow at dusk) as a PNG or Windows .ico."""
-import struct, sys, zlib
+"""Draws the app icon (a player in a Santa hat, on snow at dusk) as a PNG or Windows .ico.
+Given a folder, writes the two layers of the Android icon there."""
+import os, struct, sys, zlib
 
 N, SCALE = 32, 32  # 32x32 pixel art, saved at 1024x1024
 px = [[(0, 0, 0, 0)] * N for _ in range(N)]
@@ -18,6 +19,7 @@ for y in range(3, 29):
             put(x, y, sky if y < 22 else (222, 228, 246))
 for x, y in [(7, 8), (24, 6), (22, 12), (8, 17), (25, 18), (11, 5)]:
     put(x, y, (255, 255, 255))
+back, px = px, [[(0, 0, 0, 0)] * N for _ in range(N)]
 # shadow, pyramid body (lit on the left), sphere head
 for x in range(10, 25):
     put(x, 26, (176, 184, 214))
@@ -39,7 +41,10 @@ for x in range(11, 22):
 for x, y in [(20, 5), (21, 5), (20, 4), (21, 4)]:
     put(x, y, (250, 246, 238))
 
-def png(scale):
+front, px = px, [[f if f[3] else b for f, b in zip(*rows)] for rows in zip(px, back)]
+
+def png(scale, px=px):
+    N = len(px)
     rows = b"".join(b"\0" + b"".join(bytes(p) * scale for p in row) for row in px for _ in range(scale))
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -63,5 +68,22 @@ def ico():
         body += data
     return head + body
 
-with open(sys.argv[1], "wb") as f:
-    f.write(ico() if sys.argv[1].endswith(".ico") else png(SCALE))
+def android(folder):
+    """Android cuts its own shape out of a larger picture, so the sky and snow go on to the edges."""
+    wide = 48
+    pad = (wide - N) // 2
+    def sky(x, y):
+        return (min(48 + y * 2, 92), min(38 + y, 60), min(78 + y * 2, 122), 255) if y < 22 else (222, 228, 246, 255)
+    below = [[sky(x - pad, max(y - pad, 0)) for x in range(wide)] for y in range(wide)]
+    for x, y in [(15, 16), (32, 14), (33, 21), (15, 25), (11, 9), (38, 27), (27, 7), (40, 12), (6, 20)]:
+        below[y][x] = (255, 255, 255, 255)
+    above = [[front[y - pad][x - pad] if 0 <= x - pad < N and 0 <= y - pad < N else (0, 0, 0, 0) for x in range(wide)] for y in range(wide)]
+    for name, layer in ("background", below), ("foreground", above):
+        with open(os.path.join(folder, f"icon_{name}.png"), "wb") as f:
+            f.write(png(9, layer))
+
+if os.path.isdir(sys.argv[1]):
+    android(sys.argv[1])
+else:
+    with open(sys.argv[1], "wb") as f:
+        f.write(ico() if sys.argv[1].endswith(".ico") else png(SCALE))

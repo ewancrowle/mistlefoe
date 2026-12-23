@@ -50,6 +50,7 @@ void Game::drawUi(float dt) {
     }
   }
 
+  if (ui_.touch() && pad_.leads) ui_.drawChoice();
   if (toastAge_ < 2.6f) {
     float a = clamp((2.6f - toastAge_) * 2, 0, 1), drop = clamp(toastAge_ * 6, 0, 1);
     int size = ui_.textWidth(toast_, 2) < ui_.width() - 40 ? 2 : 1;

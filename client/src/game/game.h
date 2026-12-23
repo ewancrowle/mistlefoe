@@ -26,6 +26,14 @@ class Game {
   bool init();
   void frame(float dt, const Input& in);
 
+  // For apps the system can hide or hand a link while they run.
+  void idle(float dt);  // instead of frame() while nothing is shown
+  void silence(bool on) { audio_.suspend(on); }
+  void disconnect() { net_.disconnect(); }
+  void reconnect() { net_.reconnect(); }
+  void invite(const std::string& code);
+  bool atTitle() const { return !net_.inRoom() && screen_ == Screen::Title; }
+
  private:
   enum class Screen { Title, Browse, Create, Join, Shop, HowTo, Settings };
   struct Local {
@@ -109,6 +117,7 @@ class Game {
 
   // touch.cpp: the same screens for phones and tablets
   void readTouch();
+  void readPad(float dt);
   bool covered() const { return paused_ || shopOpen_ || settingsOpen_ || howOpen_ || peopleOpen_ || net_.phase == Phase::Results; }
   float viewMetres(float desktop) const;
   float sheet(const char* id, const std::string& title, float w, Color cloth, float& x, bool* back, float top = 0);
@@ -168,7 +177,16 @@ class Game {
     V2 base, tip;  // UI units
     float x = 0, y = 0;  // -1 to 1, y up
   } stick_;
-  bool peopleOpen_ = false, walked_ = false, threw_ = false, awake_ = false;
+  // A controller, on devices that also have a touch screen. Whichever was used last leads.
+  struct Pad {
+    bool here = false, leads = false;
+    bool choosing = false;  // the lobby's buttons have it
+    bool aiming = false;    // the right stick has moved the aim away from straight ahead
+    V2 aim;                 // from the player, in pixels
+    float idle = 0, repeat = 0;
+    int dx = 0, dy = 0;
+  } pad_;
+  bool peopleOpen_ = false, walked_ = false, threw_ = false, awake_ = false, invited_ = false;
 
   Screen screen_ = Screen::Title;
   std::string name_ = "Guest", token_, codeField_, roomField_, chatField_, invite_;

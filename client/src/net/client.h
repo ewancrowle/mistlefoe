@@ -67,6 +67,8 @@ class Client {
 
   void identify(const std::string& token, const std::string& name, int color);
   void send(nlohmann::json j);
+  void disconnect();  // until the next update()
+  void reconnect() { retry_ = 0; }  // without the usual wait
 
   // --- mirrored state
   int coins = 0;
@@ -93,6 +95,7 @@ class Client {
 
  private:
   void receive(const std::string& text);
+  void dropped();
 
   Platform& platform_;
   std::unique_ptr<Socket> socket_;

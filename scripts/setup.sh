@@ -45,4 +45,5 @@ get $RAW/nlohmann/json/$JSON/LICENSE.MIT licenses/nlohmann-json.txt
 get $RAW/erlang/otp/OTP-29.2.1/LICENSE.txt licenses/Erlang-OTP.txt
 get $RAW/elixir-lang/elixir/v1.20.5/LICENSE licenses/Elixir.txt
 get $RAW/openssl/openssl/master/LICENSE.txt licenses/OpenSSL.txt
+get $RAW/square/okhttp/parent-5.5.1/LICENSE.txt licenses/android/OkHttp.txt
 echo "third_party ready"

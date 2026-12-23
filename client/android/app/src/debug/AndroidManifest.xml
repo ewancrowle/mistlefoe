@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets a debug build use a server on this network: adb shell am start -n game.mistlefoe/.MainActivity -e server ws://10.0.2.2:4000/ws -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

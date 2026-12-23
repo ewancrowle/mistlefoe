@@ -24,6 +24,20 @@ struct Finger {
   bool cancelled = false;            // the system took it away; not a tap
 };
 
+// Named after where they are on an Xbox controller.
+enum class Button : uint8_t { A, B, X, Y, LB, RB, LT, RT, Up, Down, Left, Right, Start, Select, Count };
+
+struct Gamepad {
+  bool on = false;           // one is connected
+  bool playstation = false;  // shapes instead of letters
+  float lx = 0, ly = 0, rx = 0, ry = 0;  // sticks, -1 to 1, y up
+  bool down[size_t(Button::Count)] = {};
+  bool pressed[size_t(Button::Count)] = {};  // went down since the last frame
+
+  bool isDown(Button b) const { return down[size_t(b)]; }
+  bool wasPressed(Button b) const { return pressed[size_t(b)]; }
+};
+
 struct Input {
   bool down[size_t(Key::Count)] = {};
   bool pressed[size_t(Key::Count)] = {};  // went down since the last frame
@@ -38,10 +52,13 @@ struct Input {
   float density = 1;                                               // framebuffer pixels per CSS pixel
   float insetLeft = 0, insetTop = 0, insetRight = 0, insetBottom = 0;  // notch and home bar
 
+  Gamepad pad;  // used on touch devices only
+
   bool isDown(Key k) const { return down[size_t(k)]; }
   bool wasPressed(Key k) const { return pressed[size_t(k)]; }
   void endFrame() {
     for (bool& p : pressed) p = false;
+    for (bool& p : pad.pressed) p = false;
     mousePressed = rightPressed = false;
     wheel = 0;
     text.clear();
@@ -69,6 +86,7 @@ class Platform {
   virtual ~Platform() = default;
   virtual void* windowHandle() = 0;  // what bgfx expects as nwh
   virtual void* displayHandle() { return nullptr; }  // X11 also needs its display
+  virtual void* contextHandle() { return nullptr; }  // a graphics context the platform made itself
   virtual void framebufferSize(int& w, int& h) = 0;
   virtual double seconds() = 0;
   virtual std::string load(const std::string& key) = 0;  // small persistent strings
@@ -86,6 +104,7 @@ class Platform {
   // Puts an invisible system text field over ours, which brings up the keyboard.
   // Call it every frame the field is on screen.
   virtual FieldEdit editField(const char* id, float x, float y, float w, float h, std::string& value, size_t max, bool upper) { return {}; }
+  virtual void openField(const char* id) {}  // as if it had been tapped
   virtual void finishFields(bool dismiss) {}  // after the last editField of a frame
   virtual bool shareText(const std::string& text) { return false; }  // system share sheet
   virtual void keepAwake(bool on) {}

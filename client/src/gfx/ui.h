@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -82,6 +83,14 @@ class Ui {
   void focus(const char* id) { focus_ = id ? id : ""; }
   bool typing() const { return !focus_.empty(); }
 
+  // For a controller: call before begin() in every frame that a menu has it. One
+  // widget is always selected; dx and dy move on to the next one that way. A new
+  // screen starts from its main button.
+  void navigate(int screen, int dx, int dy, bool press, float scroll);
+  void drawChoice();  // after everything else
+  // The controller button that does something, drawn around its middle.
+  void badge(Button b, float x, float y);
+
   float textWidth(const std::string& s, int size = 1) const;
 
   std::function<void()> onClick;  // for a sound
@@ -115,6 +124,23 @@ class Ui {
   void solid(float x, float y, float w, float h) {
     if (touch_) solids_.push_back({x, y, w, h});
   }
+  struct Choice {
+    Rect r;  // y is within the scrolled content if it scrolls
+    bool scrolls;
+  };
+  void offer(float x, float y, float w, float h) {
+    if (touch_) choices_.push_back({{x, y + (clipping_ ? std::floor(scroll_) : 0), w, h}, clipping_});
+  }
+  Rect shown(const Choice& c) const { return {c.r.x, c.r.y - (c.scrolls ? std::floor(scroll_) : 0), c.r.w, c.r.h}; }
+  void choose();
+  void pointAtChoice();
+  std::vector<Choice> choices_, lastChoices_;
+  Choice choice_{};
+  Rect choiceClip_{};
+  bool navigating_ = false, chosen_ = false, choicePress_ = false, playstation_ = false;
+  int moveX_ = 0, moveY_ = 0, choiceScreen_ = -1;
+  float push_ = 0;
+
   bool touch_ = false, clipping_ = false, scrollSeen_ = false, held_ = false;
   float left_ = 0, top_ = 0, right_ = 0, bottom_ = 0;
   Rect clip_{};

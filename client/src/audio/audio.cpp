@@ -258,6 +258,12 @@ void Audio::start() {
   d_->started = ma_device_start(&d_->device) == MA_SUCCESS;
 }
 
+void Audio::suspend(bool on) {
+  if (!d_->started) return;
+  if (on) ma_device_stop(&d_->device);
+  else ma_device_start(&d_->device);
+}
+
 void Audio::setVolume(float effects, float music) { d_->fx = effects, d_->music = music; }
 void Audio::setListener(V3 at, V3 right) { d_->ear = at, d_->right = right; }
 void Audio::setMusic(bool on) { d_->musicOn = on; }

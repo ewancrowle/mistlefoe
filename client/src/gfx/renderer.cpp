@@ -41,11 +41,14 @@ V3 Camera::up() const { return cross(right(), forward()); }
 // The browser paces frames itself; a native window has to ask to wait for the display.
 #ifdef __EMSCRIPTEN__
 static constexpr uint32_t kReset = BGFX_RESET_NONE;
+#elif defined(__ANDROID__)
+// Present at the end of a frame: by the next one the surface may be gone.
+static constexpr uint32_t kReset = BGFX_RESET_VSYNC | BGFX_RESET_FLIP_AFTER_RENDER;
 #else
 static constexpr uint32_t kReset = BGFX_RESET_VSYNC;
 #endif
 
-bool Renderer::init(void* window, void* display, int w, int h) {
+bool Renderer::init(void* window, void* display, void* context, int w, int h) {
   bgfx::Init init;
 #ifdef _WIN32
   init.type = bgfx::RendererType::Direct3D11;  // the only one its shaders are built for
@@ -54,12 +57,13 @@ bool Renderer::init(void* window, void* display, int w, int h) {
 #endif
   init.swapChain.nwh = window;
   init.swapChain.ndt = display;
+  init.platformData.context = context;
   init.swapChain.width = w;
   init.swapChain.height = h;
   init.reset = kReset;
   init.limits.minTransientVbSize = 4 << 20;
   if (!bgfx::init(init)) return false;
-  w_ = w, h_ = h;
+  window_ = window, w_ = w, h_ = h;
 
   meshLayout_.begin()
       .add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
@@ -116,10 +120,11 @@ void Renderer::setRows(float rows) {
   createTargets();
 }
 
-void Renderer::resize(int w, int h) {
-  if (w == w_ && h == h_) return;
-  w_ = w, h_ = h;
+void Renderer::resize(void* window, int w, int h) {
+  if (window == window_ && w == w_ && h == h_) return;
+  window_ = window, w_ = w, h_ = h;
   bgfx::SwapChain sc;
+  sc.nwh = window;
   sc.width = w, sc.height = h;
   bgfx::reset(kReset, &sc);
   createTargets();

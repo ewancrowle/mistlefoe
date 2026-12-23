@@ -13,6 +13,7 @@ class Audio {
   Audio();
   ~Audio();
   void start();  // once the platform allows it
+  void suspend(bool on);  // while the app is in the background
   void setVolume(float effects, float music);
   void setListener(V3 at, V3 right);
   void play(Sfx s, float volume = 1);

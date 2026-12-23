@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mistlefoe</string>
+    <string name="invitation">Join my village in Mistlefoe: %1$s</string>
+    <string name="failed">Mistlefoe could not start the graphics. It needs OpenGL ES 3.</string>
+    <string name="field_name">Your name</string>
+    <string name="field_room">Room name</string>
+    <string name="field_code">Room code</string>
+    <string name="field_chat">Say something</string>
+    <string name="stay_channel">Your place in a room</string>
+    <string name="stay_title">Still in your room</string>
+    <string name="stay_text">Come back within a minute to keep your place</string>
+</resources>

@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.application'
+}
+
+def root = file('../../..')
+def gameVersion = new File(root, 'VERSION').text.trim()
+def (major, minor, patch) = gameVersion.tokenize('.')*.toInteger()
+// The public game server and website. The app has no server of its own.
+def server = "wss://${(new File(root, 'fly.toml').text =~ /(?m)^app = "(.*)"/)[0][1]}.fly.dev/ws"
+def site = 'mistlefoe.pages.dev'
+def keystore = System.getenv('MISTLEFOE_KEYSTORE')
+
+android {
+    namespace = 'game.mistlefoe'
+    compileSdk = 37
+    ndkVersion = '29.0.14206865'
+    defaultConfig {
+        applicationId = 'game.mistlefoe'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = gameVersion
+        buildConfigField 'String', 'SERVER', "\"$server\""
+        buildConfigField 'String', 'SITE', "\"$site\""
+        manifestPlaceholders = [site: site]
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+        }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static', '-DCMAKE_BUILD_TYPE=RelWithDebInfo'
+                targets 'mistlefoe'
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path = new File(root, 'CMakeLists.txt')
+            version = '3.31.6'
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile = file(keystore)
+                storePassword = System.getenv('MISTLEFOE_KEYSTORE_PASSWORD')
+                keyAlias = 'mistlefoe'
+                keyPassword = System.getenv('MISTLEFOE_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Without a key of its own, a build can be installed but not update another one.
+            signingConfig = keystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:5.5.1'
+}

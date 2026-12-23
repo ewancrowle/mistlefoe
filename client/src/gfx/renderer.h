@@ -57,8 +57,8 @@ struct UiVertex {
 
 class Renderer {
  public:
-  bool init(void* window, void* display, int w, int h);
-  void resize(int w, int h);
+  bool init(void* window, void* display, void* context, int w, int h);
+  void resize(void* window, int w, int h);
   void setPixelSize(int px);  // 0 picks one from the window height
   void setRows(float rows);   // how many low-res rows the automatic size aims for
   int width() const { return w_; }
@@ -100,6 +100,7 @@ class Renderer {
   Rgb sun_, sky_, gnd_;
   float shadowMtx_[16];
   bool targets_ = false;
+  void* window_ = nullptr;
 
   bgfx::VertexLayout meshLayout_, quadLayout_, uiLayout_;
   bgfx::ProgramHandle scene_, shadow_, ground_, pixel_, blur_, present_, ui_;

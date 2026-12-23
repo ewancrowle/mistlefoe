@@ -83,6 +83,85 @@ void Game::readTouch() {
   if (std::none_of(jobs_.begin(), jobs_.end(), [](auto& j) { return j.second == Job::Stick; })) stick_ = {};
 }
 
+// A controller presses the same keys as the pads on the screen, and in menus the
+// button it has selected.
+void Game::readPad(float dt) {
+  const Gamepad& g = in_.pad;
+  if (g.on != pad_.here) {
+    pad_ = {};
+    pad_.here = pad_.leads = g.on;
+    toast(g.on ? "Controller connected" : "Controller disconnected", cream);
+  }
+  if (!g.on) return;
+  auto was = [&](Button b) { return g.wasPressed(b); };
+  const float walk = std::hypot(g.lx, g.ly), look = std::hypot(g.rx, g.ry);
+  if (std::any_of(in_.fingers.begin(), in_.fingers.end(), [](const Finger& f) { return f.pressed; })) pad_.leads = false;
+  else if (walk > 0 || look > 0 || std::any_of(std::begin(g.pressed), std::end(g.pressed), [](bool p) { return p; })) pad_.leads = true;
+  if (!pad_.leads) return;
+  auto press = [&](Key k) { in_.pressed[size_t(k)] = true; };
+
+  const bool menu = !net_.inRoom() || covered() || blindfolded(), lobby = !playing();
+  if (menu || !lobby || walk > 0 || taunting_) pad_.choosing = false;
+  else if (was(Button::Up) || was(Button::Left) || was(Button::Right)) pad_.choosing = true;
+  if (was(Button::Start) && net_.inRoom()) return press(Key::Escape);
+
+  if (menu || taunting_ || pad_.choosing) {
+    int dx = int(g.isDown(Button::Right)) - int(g.isDown(Button::Left)), dy = int(g.isDown(Button::Down)) - int(g.isDown(Button::Up));
+    if (menu && !dx && !dy && walk > 0.5f) std::fabs(g.lx) > std::fabs(g.ly) ? dx = g.lx > 0 ? 1 : -1 : dy = g.ly > 0 ? -1 : 1;
+    if (dx) dy = 0;
+    // Held down, it keeps going after a moment.
+    pad_.repeat -= dt;
+    const bool turned = dx != pad_.dx || dy != pad_.dy, go = (dx || dy) && (turned || pad_.repeat <= 0);
+    if (go) pad_.repeat = turned ? 0.38f : 0.11f;
+    pad_.dx = dx, pad_.dy = dy;
+    const int screen = !net_.inRoom() ? int(screen_) : 10 + (paused_ ? 1 : settingsOpen_ ? 2 : howOpen_ ? 3 : peopleOpen_ ? 4 : shopOpen_ ? 5 : taunting_ ? 6 : pad_.choosing ? 7 : 0);
+    ui_.navigate(screen, go ? dx : 0, go ? dy : 0, was(Button::A), -g.ry * 420 * dt);
+    const bool shop = net_.inRoom() ? shopOpen_ || (blindfolded() && !covered()) : screen_ == Screen::Shop;
+    if (shop && (was(Button::LB) || was(Button::RB))) seekTab_ = was(Button::LB);
+    if (was(Button::B)) {
+      // Back, where there is something to go back from.
+      if (pad_.choosing) pad_.choosing = false;
+      else if (!net_.inRoom() ? screen_ != Screen::Title : taunting_ || paused_ || shopOpen_ || settingsOpen_ || howOpen_ || peopleOpen_) press(Key::Escape);
+    }
+    if (menu) return;
+  }
+
+  if (walk > 0) stick_ = {true, {}, {}, g.lx, g.ly}, walked_ = true;
+  if (was(Button::LB)) press(Key::Q);
+  if (was(Button::RB)) press(Key::E);
+  if (!taunting_ && !pad_.choosing) {
+    if (was(Button::A)) press(Key::Space);
+    if (was(Button::X)) press(Key::F);
+    if (was(Button::B)) press(Key::Shift);
+    if (was(Button::Down)) press(Key::R);
+    if (was(Button::Select)) peopleOpen_ = true;
+    if (!lobby) {
+      if (was(Button::Left)) press(Key::N1);
+      if (was(Button::Up)) press(Key::N2);
+      if (was(Button::Right)) press(Key::N3);
+    }
+  }
+  if (was(Button::Y) && !lobby) press(Key::T);
+
+  // The aim is straight ahead until the right stick moves it, and goes back
+  // there after a while.
+  const float s = float(ui_.scale()), reach = float(std::min(ui_.width(), ui_.height())) * 0.62f * s;
+  V2 self, ahead;
+  renderer_.project(me_.pos + V3{0, 0.5f, 0}, self.x, self.y);
+  renderer_.project(me_.pos + V3{std::sin(me_.yaw) * 4, 0.3f, std::cos(me_.yaw) * 4}, ahead.x, ahead.y);
+  if (look > 0) {
+    if (!pad_.aiming) pad_.aiming = true, pad_.aim = {ahead.x - self.x, ahead.y - self.y};
+    const float speed = reach * 1.5f * look * dt;  // slow for a light push
+    pad_.aim = {pad_.aim.x + g.rx * speed, pad_.aim.y - g.ry * speed};
+    if (const float far = std::hypot(pad_.aim.x, pad_.aim.y); far > reach) pad_.aim = {pad_.aim.x * reach / far, pad_.aim.y * reach / far};
+  }
+  pad_.idle = look > 0 || g.isDown(Button::RT) ? 0 : pad_.idle + dt;
+  if (pad_.idle > 4) pad_.aiming = false;
+  const V2 at = pad_.aiming ? V2{self.x + pad_.aim.x, self.y + pad_.aim.y} : ahead;
+  const bool fire = g.isDown(Button::RT);
+  pointer_ = {at.x, at.y, pad_.aiming || (seeking() && net_.phase == Phase::Hunt) || (fire && !hiding()), fire, was(Button::RT)};
+}
+
 // Phones get closer to the action, and see the same distance across the short
 // side whichever way they are held.
 float Game::viewMetres(float desktop) const {
@@ -126,7 +205,7 @@ void Game::touchMenus() {
       break;
     }
   }
-  if (!open) screen_ = Screen::Title;
+  if (!open || in_.wasPressed(Key::Escape)) screen_ = Screen::Title;
   if (screen_ == Screen::Title || screen_ == Screen::Shop) coinCounter(ui_.right() - 10, ui_.top() + 8);
   if (!net_.online()) {
     const float w = 190, x = std::floor((ui_.left() + ui_.right() - w) * 0.5f), y = ui_.bottom() - 30;
@@ -279,6 +358,20 @@ void Game::touchHowTo(bool& open) {
     }
     y += 6;
   };
+  if (in_.pad.on) {
+    ui_.text(x + 18, y + 4, "With a controller", frost);
+    y += 26;
+    struct Line { Button a, b; const char* what; };
+    for (auto& l : {Line{Button::A, Button::A, "Hop, and choose in menus"}, Line{Button::X, Button::X, "Hide as the nearest prop, or the one you aim at"},
+                    Line{Button::B, Button::B, "Turn back into yourself, and go back in menus"}, Line{Button::Y, Button::Y, "Taunt"},
+                    Line{Button::RT, Button::RT, "Throw a snowball. The right stick aims"}, Line{Button::LB, Button::RB, "Turn the camera"},
+                    Line{Button::Left, Button::Right, "Tools: left, up and right"}, Line{Button::Down, Button::Down, "Turn your prop"}}) {
+      ui_.badge(l.a, x + (l.a == l.b ? 38.0f : 28.0f), y + 7);
+      if (l.a != l.b) ui_.badge(l.b, x + 50, y + 7);
+      y += std::max(20.0f, ui_.paragraph(x + 68, y + 3, w - 90, l.what, cream) + 6);
+    }
+    y += 8;
+  }
   rows("Everyone", frost, {{Icon::Person, "Drag on the left side to walk"}, {Icon::Hop, "Hop, also onto props"}, {Icon::TurnRight, "Turn the camera"}, {Icon::Note, "Taunt for coins"}});
   rows("Hiders", kHider, {{Icon::Hide, "Become the nearest prop, or tap the one you want"}, {Icon::Spin, "Turn your prop"}, {Icon::Person, "Turn back into yourself"}});
   rows("Seekers", kSeeker, {{Icon::Snowball, "Tap to throw a snowball there. Hold to keep throwing"}});
@@ -379,13 +472,17 @@ void Game::touchLobby(float mid) {
   } else {
     ui_.text(x + 120 + (w - 132) * 0.5f, y + 52, net_.isPublic ? "Starting soon..." : "Waiting for host", soft, 1, Align::Center);
   }
-  if (!threw_) ui_.shadowText(mid, y + 100, "Tap anywhere to throw a snowball", cream, 1, Align::Center);
+  if (!threw_) ui_.shadowText(mid, y + 100, pad_.leads ? "Aim with the right stick, throw with the right trigger" : "Tap anywhere to throw a snowball", cream, 1, Align::Center);
+  if (pad_.leads && !pad_.choosing) ui_.badge(Button::Up, x + w - 10, y + 38);
 }
 
 void Game::touchPads(float) {
   const float L = ui_.left() + 10, R = ui_.right() - 10, T = ui_.top() + 10, B = ui_.bottom() - 12;
   const bool tall = ui_.height() > ui_.width(), prop = ownProp() >= 0, lobby = !playing(), hunt = net_.phase == Phase::Hunt;
   auto press = [&](Key k) { in_.pressed[size_t(k)] = true; };
+  auto badge = [&](Button b, float x, float y) {
+    if (pad_.leads) ui_.badge(b, x, y);
+  };
 
   // Joystick. It appears wherever the thumb lands.
   auto disc = [&](V2 c, float r, Color color) {
@@ -395,13 +492,27 @@ void Game::touchPads(float) {
     }
   };
   const V2 rest{L + 62, B - 60}, base = stick_.on ? stick_.base : rest;
-  disc(base, kStick, {ink.c, stick_.on ? 0.45f : 0.36f});
-  disc({base.x + stick_.x * kStick * 0.62f, base.y - stick_.y * kStick * 0.62f}, 20, {cream.c, stick_.on ? 0.85f : 0.4f});
-  if (!walked_ && !stick_.on) ui_.shadowText(rest.x, rest.y - 62, "Drag to walk", cream, 1, Align::Center);
+  if (!pad_.leads) disc(base, kStick, {ink.c, stick_.on ? 0.45f : 0.36f});
+  if (!pad_.leads) disc({base.x + stick_.x * kStick * 0.62f, base.y - stick_.y * kStick * 0.62f}, 20, {cream.c, stick_.on ? 0.85f : 0.4f});
+  if (!walked_ && !stick_.on && !pad_.leads) ui_.shadowText(rest.x, rest.y - 62, "Drag to walk", cream, 1, Align::Center);
 
   // Camera, under the coins.
   if (ui_.pad(R - 94, T + 34, 44, 40, Icon::TurnLeft, "", kPad)) press(Key::Q);
   if (ui_.pad(R - 44, T + 34, 44, 40, Icon::TurnRight, "", kPad)) press(Key::E);
+  badge(Button::LB, R - 72, T + 74);
+  badge(Button::RB, R - 22, T + 74);
+  if (pad_.leads && pointer_.here) {
+    // Where a snowball would go, or which prop is meant.
+    const float s = float(ui_.scale()), px = std::floor(pointer_.x / s), py = std::floor(pointer_.y / s);
+    for (int pass = 0; pass < 2; pass++) {
+      const float o = pass ? 0.0f : 1.0f;
+      const Color c = pass ? (target_.any ? gold : cream) : ink;
+      for (float side : {-1.0f, 1.0f}) {
+        ui_.rect(px - 1 + side * 9 - (4 - 1) * 0.5f - o, py - 1 - o, 5 + o * 2, 2 + o * 2, c);
+        ui_.rect(px - 1 - o, py - 1 + side * 9 - (4 - 1) * 0.5f - o, 2 + o * 2, 5 + o * 2, c);
+      }
+    }
+  }
   float fy = T + 84;
   for (auto& f : feed_) {
     ui_.shadowText(R - 2, fy, f.text, {f.color.c, clamp((6 - f.age) * 1.5f, 0, 1)}, 1, Align::Right);
@@ -413,14 +524,19 @@ void Game::touchPads(float) {
   if (hiding() || lobby) {
     const float big = 68;
     if (ui_.pad(R - big, B - big, big, big, Icon::Hide, lobby ? "Try on" : "Hide", hiding() ? green : kPad, target_.any)) press(Key::F);
+    badge(Button::X, R - 8, B - big + 2);
     if (ui_.pad(R - big - 62, B - 54, 54, 54, Icon::Hop, "Hop", kPad)) press(Key::Space);
+    badge(Button::A, R - big - 16, B - 52);
     if (prop) {
       if (ui_.pad(R - 48, B - big - 56, 48, 48, Icon::Spin, "Turn", kPad)) press(Key::R);
       if (ui_.pad(R - 104, B - big - 56, 48, 48, Icon::Person, "Undo", kPad)) press(Key::Shift);
+      badge(Button::Down, R - 8, B - big - 54);
+      badge(Button::B, R - 64, B - big - 54);
     }
     edge = R - big - 62;
   } else {
     if (ui_.pad(R - 60, B - 60, 60, 60, Icon::Hop, "Hop", kPad)) press(Key::Space);
+    badge(Button::A, R - 8, B - 58);
     edge = R - 60;
   }
   if (lobby) return;
@@ -442,9 +558,12 @@ void Game::touchPads(float) {
     const int lvl = net_.upgrade(u->id);
     const float left = net_.me.cooldown[i];
     if (ui_.pad(x, y, size, size, lvl ? iconFor(u->id) : Icon::Lock, shortName[seeking()][i], seeking() ? redDark : greenDark, lvl > 0 && left <= 0 && hunt)) press(digits[i]);
+    static constexpr Button dpad[] = {Button::Left, Button::Up, Button::Right};
+    badge(dpad[i], x + size - 8, y + 2);
     cooling(lvl ? left : 0, lvl ? float(u->cooldown[lvl - 1]) : 1);
   }
   if (ui_.pad(x, y, size, size, Icon::Note, "Taunt", seeking() ? redDark : greenDark)) press(Key::T);
+  badge(Button::Y, x + size - 8, y + 2);
   cooling(net_.me.taunt, 7);
 
   // Condition, under the menu button.
@@ -463,7 +582,7 @@ void Game::touchPads(float) {
   const float mid = std::floor((ui_.left() + ui_.right()) * 0.5f), my = std::floor(ui_.height() * 0.36f);
   if (net_.me.frozen > 0) ui_.shadowText(mid, my, "Frozen for " + seconds(net_.me.frozen), frost, 1, Align::Center);
   else if (net_.me.stunned > 0) ui_.shadowText(mid, my, "Snowblind!", white, 2, Align::Center);
-  else if (seeking() && hunt && !threw_) ui_.shadowText(mid, my, "Tap anything suspicious to throw at it", cream, 1, Align::Center);
+  else if (seeking() && hunt && !threw_) ui_.shadowText(mid, my, pad_.leads ? "Aim with the right stick, throw with the right trigger" : "Tap anything suspicious to throw at it", cream, 1, Align::Center);
 }
 
 void Game::touchTaunts() {

@@ -14,7 +14,8 @@ Become a barrel. Honk at the seekers. Try not to get snowballed.
 ![Web](https://img.shields.io/badge/web-WebGL2-C47F1C?logo=webassembly&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Metal-333333?logo=apple&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-Direct3D%2011-0078D4)
-![Linux](https://img.shields.io/badge/Linux-OpenGL%20ES%203-E0A020?logo=linux&logoColor=white)<br>
+![Linux](https://img.shields.io/badge/Linux-OpenGL%20ES%203-E0A020?logo=linux&logoColor=white)
+![Android](https://img.shields.io/badge/Android-OpenGL%20ES%203-2F8A5B?logo=android&logoColor=white)<br>
 [![CI](https://github.com/ewancrowle/mistlefoe/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ewancrowle/mistlefoe/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ewancrowle/mistlefoe?color=2F6B4F)](https://github.com/ewancrowle/mistlefoe/releases/latest)
 
@@ -39,7 +40,7 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
 | 🎭 **23 disguises** | Barrels, snowmen, nutcrackers, lampposts and more |
 | 🔔 **6 taunts** | Earn coins, with more for taunting close to a seeker |
 | 🛠️ **8 upgrades** | Radar, freeze and cocoa for seekers; stun, decoy and dash for hiders |
-| 📱 **Phones and tablets** | Touch controls and menus of their own, upright or sideways, in the browser |
+| 📱 **Phones and tablets** | Touch controls and menus of their own, upright or sideways, in the browser or the Android app, which also takes a controller |
 | 🌐 **Multiplayer** | Public and private rooms, invite codes, chat (off on the public website), and bots to fill empty places |
 
 <table>
@@ -59,8 +60,9 @@ Visual reference: <a href="https://www.youtube.com/watch?v=sQf1z8dFcao">this vid
 
 ## Download
 
-Get the [latest release](https://github.com/ewancrowle/mistlefoe/releases/latest). Each app has its own
-copy of the server, so there is nothing else to install: start it and choose **Quick play**.
+Get the [latest release](https://github.com/ewancrowle/mistlefoe/releases/latest). Start it and choose **Quick play**.
+The desktop apps have their own copy of the server, so there is nothing else to install. The Android app
+plays on the public servers, with everyone on [the website](https://mistlefoe.pages.dev).
 
 | System | File | First start |
 | --- | --- | --- |
@@ -68,6 +70,7 @@ copy of the server, so there is nothing else to install: start it and choose **Q
 | macOS 15+, Apple silicon | `Mistlefoe-<version>-macOS-arm64.zip` | Open it once, then allow it in **System Settings**, **Privacy & Security** |
 | macOS 15+, Intel | `Mistlefoe-<version>-macOS-x86_64.zip` | The same |
 | Linux | `Mistlefoe-<version>-Linux-x86_64.tar.gz` | Extract it, run `./mistlefoe`. Needs glibc 2.35, OpenSSL 3, and X11 or XWayland |
+| Android 8+ | `Mistlefoe-<version>-Android.apk` | Open the file, and allow installing unknown apps when asked |
 
 The warnings appear because the apps are not signed with a paid developer certificate.
 
@@ -112,6 +115,22 @@ C++, and the browser version already built in `server/priv/static`. Linux needs 
 
 On macOS, `SIGN_ID="Developer ID Application: ..."` signs the app for other Macs. Notarizing it is up to you.
 
+### Android app
+
+`./scripts/package_android.sh` leaves an APK for phones, tablets and Chromebooks in `dist/`. It needs a JDK and the
+Android SDK (`ANDROID_HOME`), and builds from `client/android`, which Android Studio can also open.
+
+Android only installs an update signed with the same key as before. Set `MISTLEFOE_KEYSTORE` and
+`MISTLEFOE_KEYSTORE_PASSWORD` to use yours (alias `mistlefoe`), or in CI the secrets `ANDROID_KEYSTORE_BASE64`
+and `ANDROID_KEYSTORE_PASSWORD`. Otherwise a debug key is used.
+
+A debug build can play on a server on your computer:
+
+```sh
+cd client/android && ./gradlew installDebug
+adb shell am start -n game.mistlefoe/.MainActivity -e server ws://10.0.2.2:4000/ws  # from the emulator
+```
+
 ### Releases
 
 CI builds every target, then starts each app on a clean machine and checks that it connects to its server.
@@ -151,7 +170,20 @@ On a phone or tablet:
 | Tap or hold anywhere | Throw snowballs there (seeker) |
 | Buttons | Hop, turn the camera, tools, taunts, menu |
 
-On an iPhone, **Add to Home Screen** plays it full screen. On Android there is a switch in Settings.
+The Android app also takes a controller, as soon as one is connected. The buttons are shown on the screen,
+and touching it switches back.
+
+| Controller | Action |
+| --- | --- |
+| Left stick, <kbd>A</kbd> | Walk, hop |
+| <kbd>LB</kbd> / <kbd>RB</kbd> | Turn the camera |
+| <kbd>X</kbd>, <kbd>B</kbd>, D-pad down | Become the prop, turn back, rotate the disguise (hider) |
+| Right stick, <kbd>RT</kbd> | Aim, throw snowballs (seeker) |
+| D-pad left, up, right | Tools |
+| <kbd>Y</kbd>, <kbd>View</kbd>, <kbd>Menu</kbd> | Taunts, player list, menu |
+
+On an iPhone, **Add to Home Screen** plays it full screen. In a browser on Android
+there is a switch in Settings.
 
 ## Under the hood
 
@@ -162,6 +194,7 @@ flowchart LR
         M[macOS<br>Metal]
         D[Windows<br>Direct3D 11]
         L[Linux<br>OpenGL ES 3]
+        A[Android<br>OpenGL ES 3]
     end
     S["Elixir server<br>one process per room"]
     J[("shared/*.json<br>rules and map")]
@@ -180,6 +213,7 @@ the walls. Seekers are not sent hider positions while hiders are hiding.
 | `client/src/gfx` | Renderer, and the code that models every prop and building |
 | `client/src/game` | Game state, scene and screens; `touch.cpp` has the touch controls and menus |
 | `client/src/platform` | The only platform-specific code |
+| `client/android` | The Android project and its Java half |
 | `client/shaders` | `fs_pixel.sc` holds the port of `RenderPixelatedPass` |
 | `server/lib/mistlefoe/room.ex` | Rooms and the rules |
 
