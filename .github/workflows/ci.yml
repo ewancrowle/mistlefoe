@@ -5,6 +5,11 @@ on:
     branches: ["**"]
   pull_request:
   workflow_call:
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
 
 permissions:
   contents: read
@@ -137,6 +142,9 @@ jobs:
           if [ -n "$KEYSTORE" ]; then
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
             export MISTLEFOE_KEYSTORE="$RUNNER_TEMP/release.jks"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::error::A release needs the signing key"
+            exit 1
           else
             echo "::warning::No signing key: this APK cannot update an installed one"
           fi
