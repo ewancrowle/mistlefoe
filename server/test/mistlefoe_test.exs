@@ -107,6 +107,23 @@ defmodule MistlefoeTest do
     assert {:error, _} = Profiles.buy(t, "nonsense")
   end
 
+  test "each side starts with its mild tool only" do
+    ups = Profiles.get(token()).ups
+    assert %{"cocoa" => 1, "dash" => 1, "radar" => 0, "stun" => 0} = ups
+  end
+
+  test "older profiles trade the free levels and keep the bought ones" do
+    t = token()
+    old = %{"radar" => 3, "stun" => 1, "cocoa" => 0, "dash" => 3, "freeze" => 2}
+    :ok = :dets.insert(:mistlefoe_profiles, {t, %{coins: 5, ups: old, name: "Old", color: 0}})
+
+    converted = %{"radar" => 2, "stun" => 0, "cocoa" => 1, "dash" => 3, "freeze" => 2}
+    assert Map.take(Profiles.get(t).ups, Map.keys(old)) == converted
+    # Saving must not convert a second time.
+    Profiles.add_coins(t, 1)
+    assert Map.take(Profiles.get(t).ups, Map.keys(old)) == converted
+  end
+
   test "private rooms stay off the list, public ones appear" do
     {_, secret} = open()
     {:ok, _, code} = Rooms.create(%{name: "Open", public: true, max: 4, bots: 0})

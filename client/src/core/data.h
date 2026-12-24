@@ -37,7 +37,7 @@ struct Upgrade {
 // shared/game.json. The server reads the same file.
 struct GameData {
   float half, radius, height, hiderSpeed, seekerSpeed, lobbySpeed, gravity, jump, boost;
-  float shotRange, shotCooldown, morphRange, freezeRadius, stunRadius, tauntCooldown;
+  float shotRange, shotCooldown, morphRange, freezeRadius, stunRadius, radarRing, tauntCooldown;
   std::vector<PropKind> props;
   std::vector<Taunt> taunts;
   std::vector<Upgrade> upgrades;

@@ -13,6 +13,8 @@ defmodule Mistlefoe.Profiles do
 
   @table :mistlefoe_profiles
   @batch 500
+  # Raised when stored upgrade levels need converting.
+  @rev 2
 
   def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
   def get(token), do: call(token, {:get, token})
@@ -107,9 +109,24 @@ defmodule Mistlefoe.Profiles do
 
   defp load(token) do
     case stored(token) do
-      nil -> %{coins: Data.game()["coins"]["start"], ups: Data.free_levels(), name: nil, color: 0}
-      p -> %{p | ups: Map.merge(Data.free_levels(), p.ups)}
+      nil -> %{coins: Data.game()["coins"]["start"], ups: Data.free_levels(), name: nil, color: 0, rev: @rev}
+      p -> p |> rebalance() |> Map.update!(:ups, &Map.merge(Data.free_levels(), &1))
     end
+  end
+
+  defp rebalance(%{rev: @rev} = p), do: p
+
+  # The free tools changed from radar and stun to cocoa and dash. The free level
+  # moves across with them, and every level that was paid for stays.
+  defp rebalance(p) do
+    ups =
+      p.ups
+      |> Map.update("radar", 0, &max(&1 - 1, 0))
+      |> Map.update("stun", 0, &max(&1 - 1, 0))
+      |> Map.update("cocoa", 1, &min(&1 + 1, 3))
+      |> Map.update("dash", 1, &min(&1 + 1, 3))
+
+    Map.merge(p, %{ups: ups, rev: @rev})
   end
 
   defp save(token, p) do

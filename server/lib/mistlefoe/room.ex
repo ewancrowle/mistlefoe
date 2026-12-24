@@ -484,7 +484,8 @@ defmodule Mistlefoe.Room do
     pings =
       for h <- hiders(room), near?(h, p, range) do
         a = :rand.uniform() * 2 * :math.pi()
-        r = :rand.uniform() * 1.8
+        # Off centre, but always inside the ring that gets drawn.
+        r = 1.0 + :rand.uniform() * (@game["radar_ring"] - 1.3)
         [h.x + :math.cos(a) * r, h.z + :math.sin(a) * r]
       end
 

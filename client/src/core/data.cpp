@@ -23,6 +23,7 @@ static GameData load() {
   d.morphRange = j["morph_range"];
   d.freezeRadius = j["freeze_radius"];
   d.stunRadius = j["stun_radius"];
+  d.radarRing = j["radar_ring"];
   d.tauntCooldown = j["taunt_cooldown"];
   for (auto& e : j["props"]) d.props.push_back({e["id"], e["name"], e["r"], e["h"], e["hp"]});
   for (auto& e : j["taunts"]) d.taunts.push_back({e["id"], e["name"], e["coins"], e["loud"], e["secs"]});

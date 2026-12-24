@@ -244,10 +244,11 @@ void Game::drawScene(float dt) {
   });
   reg_.view<Transform, Ping>().each([&](Transform& t, Ping& p) {
     float w = std::fmod(p.life * 1.2f, 1.0f);
-    for (float s : {1.9f, 1.9f * w}) {
+    const float r = gameData().radarRing;
+    for (float s : {r, r * w}) {
       Instance i{t.pos, s, p.life};
       i.tint = theme::gold.c;
-      i.opacity = clamp((p.ttl - p.life) * 1.5f, 0, 1) * (s < 1.9f ? 1 - w * 0.6f : 1);
+      i.opacity = clamp((p.ttl - p.life) * 1.5f, 0, 1) * (s < r ? 1 - w * 0.6f : 1);
       renderer_.draw(ring_, i);
     }
   });
